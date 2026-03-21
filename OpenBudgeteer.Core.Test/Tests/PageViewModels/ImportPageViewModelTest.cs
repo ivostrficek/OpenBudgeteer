@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using OpenBudgeteer.Core.Data.Entities.Models;
 using OpenBudgeteer.Core.Test.Mocking;
@@ -17,7 +18,7 @@ public class ImportPageViewModelTest
     private readonly Account _testAccount = new()
     {
         Id = Guid.NewGuid(),
-        Name = "Test Account", 
+        Name = "Test Account",
         IsActive = 1
     };
 
@@ -62,7 +63,7 @@ public class ImportPageViewModelTest
         ImportProfile importProfile)
     {
         var serviceManager = new MockServiceManager(SetupMockDatabase());
-            
+
         var inactiveTestAccount = new Account() { Name = "Inactive Test Account", IsActive = 0 };
         serviceManager.AccountService.Create(inactiveTestAccount);
 
@@ -121,13 +122,13 @@ public class ImportPageViewModelTest
         List<string> fileHeaders)
     {
         var serviceManager = new MockServiceManager(SetupMockDatabase());
-            
+
         importProfile.AccountId = _testAccount.Id;
         serviceManager.ImportProfileService.Create(importProfile);
 
         var viewModel = new ImportPageViewModel(serviceManager);
         viewModel.LoadData();
-            
+
         await viewModel.HandleOpenFileAsync(File.OpenRead(testFilePath));
         viewModel.SelectedImportProfile = viewModel.AvailableImportProfiles.Single(
             i => i.ImportProfileId == importProfile.Id);
@@ -172,7 +173,7 @@ public class ImportPageViewModelTest
         string testFilePath)
     {
         var serviceManager = new MockServiceManager(SetupMockDatabase());
-            
+
         importProfile.AccountId = _testAccount.Id;
         serviceManager.ImportProfileService.Create(importProfile);
 
@@ -235,7 +236,7 @@ public class ImportPageViewModelTest
                 CreditColumnName = "Credit (EUR)",
 
                 AdditionalSettingCreditValue = 1,
-                        
+
                 Delimiter = ';',
                 TextQualifier = '"',
                 DateFormat = "dd.MM.yyyy",
@@ -253,7 +254,7 @@ public class ImportPageViewModelTest
         string testFilePath)
     {
         var serviceManager = new MockServiceManager(SetupMockDatabase());
-            
+
         importProfile.AccountId = _testAccount.Id;
         serviceManager.ImportProfileService.Create(importProfile);
 
@@ -302,6 +303,45 @@ public class ImportPageViewModelTest
         Assert.Equal("The Webshop.com", checkRecord.Payee);
         Assert.Equal("Billing", checkRecord.Memo);
         Assert.Equal(new decimal(-6.34), checkRecord.Amount);
+    }
+
+    [Fact]
+    public async Task LoadProfileAsync_CheckValidateDataWithMultipleMemoColumns()
+    {
+        var serviceManager = new MockServiceManager(SetupMockDatabase());
+        var importProfile = new ImportProfile()
+        {
+            ProfileName = "Test Profile",
+            TransactionDateColumnName = "Date",
+            PayeeColumnName = "Payee",
+            MemoColumnName = JsonSerializer.Serialize(new[] { "Payee", "Memo" }),
+            AmountColumnName = "Amount (EUR)",
+            Delimiter = ';',
+            TextQualifier = '"',
+            DateFormat = "dd.MM.yyyy",
+            NumberFormat = "de-DE",
+            HeaderRow = 11,
+            AccountId = _testAccount.Id
+        };
+        serviceManager.ImportProfileService.Create(importProfile);
+
+        var viewModel = new ImportPageViewModel(serviceManager);
+        viewModel.LoadData();
+
+        await viewModel.HandleOpenFileAsync(File.OpenRead("./Resources/TestImportFile1.txt"));
+        viewModel.SelectedImportProfile = viewModel.AvailableImportProfiles.Single(
+            i => i.ImportProfileId == importProfile.Id);
+        viewModel.ResetLoadFigures();
+        var validationResult = await viewModel.ValidateDataAsync();
+
+        Assert.True(validationResult.IsSuccessful, validationResult.Message);
+
+        Assert.Equal(new[] { "Payee", "Memo" }, viewModel.ModifiedImportProfile.MemoColumnNames);
+
+        Assert.Equal("Lorem ipsum - dolor sit amet", viewModel.ParsedRecords[0].Result.Memo);
+        Assert.Equal("Foobar Company", viewModel.ParsedRecords[1].Result.Memo);
+        Assert.Equal("EMPLOYER - Income Feb/2022", viewModel.ParsedRecords[2].Result.Memo);
+        Assert.Equal("The Webshop.com - Billing", viewModel.ParsedRecords[3].Result.Memo);
     }
 
     public static IEnumerable<object[]> TestData_LoadProfileAsync_CheckValidateDataWithInvalidRecords =>
@@ -401,7 +441,7 @@ public class ImportPageViewModelTest
         string testFilePath2)
     {
         var serviceManager = new MockServiceManager(SetupMockDatabase());
-            
+
         importProfile.AccountId = _testAccount.Id;
         serviceManager.ImportProfileService.Create(importProfile);
 
@@ -413,7 +453,7 @@ public class ImportPageViewModelTest
             i => i.ImportProfileId == importProfile.Id);
         viewModel.ResetLoadFigures();
         await viewModel.ValidateDataAsync();
-            
+
         Assert.Equal(4, viewModel.TotalRecords);
         Assert.Equal(2, viewModel.ValidRecords);
         Assert.Equal(2, viewModel.RecordsWithErrors);
@@ -481,7 +521,7 @@ public class ImportPageViewModelTest
         string testFilePath)
     {
         var serviceManager = new MockServiceManager(SetupMockDatabase());
-            
+
         importProfile.AccountId = _testAccount.Id;
         serviceManager.ImportProfileService.Create(importProfile);
 

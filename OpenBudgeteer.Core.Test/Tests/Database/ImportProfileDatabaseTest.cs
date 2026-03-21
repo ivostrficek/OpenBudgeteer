@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using OpenBudgeteer.Core.Data.Contracts.Repositories;
 using OpenBudgeteer.Core.Data.Entities.Models;
 using OpenBudgeteer.Core.Data.Repository;
@@ -15,7 +16,7 @@ public class ImportProfileDatabaseTest : BaseDatabaseTest<ImportProfile>
 {
     private Account _testAccount1 = new();
     private Account _testAccount2 = new();
-    
+
     protected override void CompareEntities(ImportProfile expected, ImportProfile actual)
     {
         Assert.Equal(expected.ProfileName, actual.ProfileName);
@@ -36,7 +37,7 @@ public class ImportProfileDatabaseTest : BaseDatabaseTest<ImportProfile>
         Assert.Equal(expected.AdditionalSettingAmountCleanup, actual.AdditionalSettingAmountCleanup);
         Assert.Equal(expected.AdditionalSettingAmountCleanupValue, actual.AdditionalSettingAmountCleanupValue);
     }
-    
+
     public static IEnumerable<object[]> TestData_Repository
     {
         get
@@ -56,7 +57,7 @@ public class ImportProfileDatabaseTest : BaseDatabaseTest<ImportProfile>
             ];
         }
     }
-    
+
     private List<ImportProfile> SetupTestData(
         IImportProfileRepository importProfileRepository,
         IAccountRepository accountRepository)
@@ -80,10 +81,10 @@ public class ImportProfileDatabaseTest : BaseDatabaseTest<ImportProfile>
             Assert.Equal(1, repositoryResult);
             Assert.NotEqual(Guid.Empty, importProfile.Id);
         }
-        
+
         return result;
     }
-    
+
     [Theory]
     [MemberData(nameof(TestData_Repository))]
     public void Create(
@@ -96,7 +97,7 @@ public class ImportProfileDatabaseTest : BaseDatabaseTest<ImportProfile>
         DeleteAllExtension<IImportProfileRepository, ImportProfile>.DeleteAll(importProfileRepository);
         DeleteAllExtension<IAccountRepository, Account>.DeleteAll(accountRepository);
     }
-    
+
     [Theory]
     [MemberData(nameof(TestData_Repository))]
     public void Update(
@@ -127,18 +128,18 @@ public class ImportProfileDatabaseTest : BaseDatabaseTest<ImportProfile>
             importProfile.CreditColumnIdentifierValue += "Update";
             importProfile.AdditionalSettingAmountCleanup = !importProfile.AdditionalSettingAmountCleanup;
             importProfile.AdditionalSettingAmountCleanupValue += "Update";
-            
+
             var result = importProfileRepository.Update(importProfile);
             Assert.Equal(1, result);
             Assert.Equal(importProfileId, importProfile.Id); // Check if no new Guid has been generated (no CREATE)
         }
-        
+
         RunChecks(importProfileRepository, importProfiles);
 
         DeleteAllExtension<IImportProfileRepository, ImportProfile>.DeleteAll(importProfileRepository);
         DeleteAllExtension<IAccountRepository, Account>.DeleteAll(accountRepository);
     }
-    
+
     [Theory]
     [MemberData(nameof(TestData_Repository))]
     public void Delete(
@@ -153,8 +154,34 @@ public class ImportProfileDatabaseTest : BaseDatabaseTest<ImportProfile>
         Assert.Equal(1, deleteResult2);
         importProfiles.Remove(importProfiles.First());
         importProfiles.Remove(importProfiles.Last());
-        
+
         RunChecks(importProfileRepository, importProfiles);
+
+        DeleteAllExtension<IImportProfileRepository, ImportProfile>.DeleteAll(importProfileRepository);
+        DeleteAllExtension<IAccountRepository, Account>.DeleteAll(accountRepository);
+    }
+
+    [Theory]
+    [MemberData(nameof(TestData_Repository))]
+    public void Create_WithSerializedMemoColumnMapping_RoundTripsUnchanged(
+        IImportProfileRepository importProfileRepository,
+        IAccountRepository accountRepository)
+    {
+        DeleteAllExtension<IImportProfileRepository, ImportProfile>.DeleteAll(importProfileRepository);
+        DeleteAllExtension<IAccountRepository, Account>.DeleteAll(accountRepository);
+
+        var account = TestDataGenerator.Current.GenerateAccount();
+        accountRepository.Create(account);
+
+        var importProfile = TestDataGenerator.Current.GenerateImportProfile(account);
+        importProfile.MemoColumnName = JsonSerializer.Serialize(new[] { "Payee", "Memo", "Reference" });
+
+        var createResult = importProfileRepository.Create(importProfile);
+        Assert.Equal(1, createResult);
+
+        var loadedProfile = importProfileRepository.ById(importProfile.Id);
+        Assert.NotNull(loadedProfile);
+        Assert.Equal(importProfile.MemoColumnName, loadedProfile!.MemoColumnName);
 
         DeleteAllExtension<IImportProfileRepository, ImportProfile>.DeleteAll(importProfileRepository);
         DeleteAllExtension<IAccountRepository, Account>.DeleteAll(accountRepository);

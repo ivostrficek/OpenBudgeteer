@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using OpenBudgeteer.Core.Common;
 using OpenBudgeteer.Core.Data.Contracts.Services;
@@ -10,146 +13,174 @@ namespace OpenBudgeteer.Core.ViewModels.EntityViewModels;
 public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquatable<ImportProfileViewModel>, IComparable<ImportProfileViewModel>
 {
     #region Properties & Fields
-    
+
     public enum AdditionalSettingsForCreditValues
     {
         NoSettings = 0,
         CreditInSeparateColumns = 1,
         DebitCreditAlwaysPositive = 2
     }
-    
+
     private Guid _importProfileId;
     /// <summary>
     /// Database Id of the ImportProfile
     /// </summary>
-    public Guid ImportProfileId 
-    { 
+    public Guid ImportProfileId
+    {
         get => _importProfileId;
         set => Set(ref _importProfileId, value);
     }
-    
+
     private string _profileName;
     /// <summary>
     /// Name of the ImportProfile
     /// </summary>
-    public string ProfileName 
-    { 
+    public string ProfileName
+    {
         get => _profileName;
         set => Set(ref _profileName, value);
     }
-    
+
     private AccountViewModel _account;
     /// <summary>
     /// Database Id of the Account assigned to this ImportProfile
     /// </summary>
-    public AccountViewModel Account 
-    { 
+    public AccountViewModel Account
+    {
         get => _account;
         set => Set(ref _account, value);
     }
-    
+
     private int _headerRow;
     /// <summary>
-    /// Row number on where in the file the headers are defined 
+    /// Row number on where in the file the headers are defined
     /// </summary>
-    public int HeaderRow 
-    { 
+    public int HeaderRow
+    {
         get => _headerRow;
         set => Set(ref _headerRow, value);
     }
-    
+
     private char _delimiter;
     /// <summary>
     /// Delimiter character that is used in the file
     /// </summary>
-    public char Delimiter 
-    { 
+    public char Delimiter
+    {
         get => _delimiter;
         set => Set(ref _delimiter, value);
     }
-    
+
     private char _textQualifier;
     /// <summary>
     /// Delimiter character that is used in the file for defining text blocks
     /// </summary>
-    public char TextQualifier 
-    { 
+    public char TextQualifier
+    {
         get => _textQualifier;
         set => Set(ref _textQualifier, value);
     }
-    
+
     private string _dateFormat;
     /// <summary>
     /// Format of the Date (e.g. yyyy-MM-dd) that is used in the file
     /// </summary>
-    public string DateFormat 
-    { 
+    public string DateFormat
+    {
         get => _dateFormat;
         set => Set(ref _dateFormat, value);
     }
-    
+
     private string _numberFormat;
     /// <summary>
     /// Format of the number that is used in the file, use a definition like e.g. en-US
     /// </summary>
-    public string NumberFormat 
-    { 
+    public string NumberFormat
+    {
         get => _numberFormat;
         set => Set(ref _numberFormat, value);
     }
-    
+
     private string _transactionDateColumnName;
     /// <summary>
     /// Name of the column for property <see cref="BankTransaction.TransactionDate"/>
     /// </summary>
-    public string TransactionDateColumnName 
-    { 
+    public string TransactionDateColumnName
+    {
         get => _transactionDateColumnName;
         set => Set(ref _transactionDateColumnName, value);
     }
-    
+
     private string _payeeColumnName;
     /// <summary>
     /// Name of the column for property <see cref="BankTransaction.Payee"/>
     /// </summary>
-    public string PayeeColumnName 
-    { 
+    public string PayeeColumnName
+    {
         get => _payeeColumnName;
         set => Set(ref _payeeColumnName, value);
     }
-    
+
     private string _memoColumnName;
     /// <summary>
     /// Name of the column for property <see cref="BankTransaction.Memo"/>
     /// </summary>
-    public string MemoColumnName 
-    { 
+    public string MemoColumnName
+    {
         get => _memoColumnName;
-        set => Set(ref _memoColumnName, value);
+        set
+        {
+            if (!Set(ref _memoColumnName, value)) return;
+            if (_isSynchronizingMemoColumns) return;
+
+            var memoColumnNames = DeserializeMemoColumnNames(value);
+            if (_memoColumnNames.SequenceEqual(memoColumnNames)) return;
+            Set(ref _memoColumnNames, memoColumnNames);
+        }
     }
-    
+
+    private List<string> _memoColumnNames;
+    /// <summary>
+    /// Collection of columns that should be combined into <see cref="BankTransaction.Memo"/> during import.
+    /// </summary>
+    public IEnumerable<string> MemoColumnNames
+    {
+        get => _memoColumnNames;
+        set
+        {
+            var memoColumnNames = NormalizeMemoColumnNames(value);
+            if (_memoColumnNames.SequenceEqual(memoColumnNames)) return;
+
+            Set(ref _memoColumnNames, memoColumnNames);
+
+            _isSynchronizingMemoColumns = true;
+            MemoColumnName = SerializeMemoColumnNames(memoColumnNames);
+            _isSynchronizingMemoColumns = false;
+        }
+    }
+
     private string _amountColumnName;
     /// <summary>
     /// Name of the column for property <see cref="BankTransaction.Amount"/>
     /// </summary>
-    public string AmountColumnName 
-    { 
+    public string AmountColumnName
+    {
         get => _amountColumnName;
         set => Set(ref _amountColumnName, value);
     }
-    
+
     private AdditionalSettingsForCreditValues _additionalSettingCreditValue;
     /// <summary>
-    /// Set which kind of special handling applies to Amount column 
+    /// Set which kind of special handling applies to Amount column
     /// </summary>
-    public AdditionalSettingsForCreditValues AdditionalSettingCreditValue 
-    { 
+    public AdditionalSettingsForCreditValues AdditionalSettingCreditValue
+    {
         get => _additionalSettingCreditValue;
         set => Set(ref _additionalSettingCreditValue, value);
     }
 
     /// <summary>
-    /// Converts <see cref="AdditionalSettingCreditValue"/> for display purposes 
+    /// Converts <see cref="AdditionalSettingCreditValue"/> for display purposes
     /// </summary>
     public string AdditionalSettingCreditValueOutput
     {
@@ -164,70 +195,72 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             };
         }
     }
-    
+
     private string _creditColumnName;
     /// <summary>
     /// Applies for <see cref="AdditionalSettingsForCreditValues.CreditInSeparateColumns"/>:
     /// Name of the column for property <see cref="BankTransaction.Amount"/> where Credit values are in a separate column
     /// </summary>
-    public string CreditColumnName 
-    { 
+    public string CreditColumnName
+    {
         get => _creditColumnName;
         set => Set(ref _creditColumnName, value);
     }
-    
+
     private string _creditColumnIdentifierColumnName;
     /// <summary>
     /// Applies for <see cref="AdditionalSettingsForCreditValues.DebitCreditAlwaysPositive"/>:
     /// Name of the column that includes a reference showing which records in the file have to be handled as expenses
     /// </summary>
-    public string CreditColumnIdentifierColumnName 
-    { 
+    public string CreditColumnIdentifierColumnName
+    {
         get => _creditColumnIdentifierColumnName;
         set => Set(ref _creditColumnIdentifierColumnName, value);
     }
-    
+
     private string _creditColumnIdentifierValue;
     /// <summary>
     /// Applies for <see cref="AdditionalSettingsForCreditValues.DebitCreditAlwaysPositive"/>:
-    /// Reference value of the column defined in <see cref="CreditColumnIdentifierColumnName"/> which marks a record as expense 
+    /// Reference value of the column defined in <see cref="CreditColumnIdentifierColumnName"/> which marks a record as expense
     /// </summary>
-    public string CreditColumnIdentifierValue 
-    { 
+    public string CreditColumnIdentifierValue
+    {
         get => _creditColumnIdentifierValue;
         set => Set(ref _creditColumnIdentifierValue, value);
     }
-    
+
     private bool _additionalSettingAmountCleanup;
     /// <summary>
-    /// Should be set to true in case the amount values contain additional characters like the currency 
+    /// Should be set to true in case the amount values contain additional characters like the currency
     /// </summary>
-    public bool AdditionalSettingAmountCleanup 
-    { 
+    public bool AdditionalSettingAmountCleanup
+    {
         get => _additionalSettingAmountCleanup;
         set => Set(ref _additionalSettingAmountCleanup, value);
     }
-    
+
     private string _additionalSettingAmountCleanupValue;
     /// <summary>
     /// A substring or Regex that should be used to cleanup the amount values into pure numbers
     /// </summary>
-    public string AdditionalSettingAmountCleanupValue 
-    { 
+    public string AdditionalSettingAmountCleanupValue
+    {
         get => _additionalSettingAmountCleanupValue;
         set => Set(ref _additionalSettingAmountCleanupValue, value);
     }
-    
+
+    private bool _isSynchronizingMemoColumns;
+
     #endregion
-    
+
     #region Constructors
-    
+
     /// <summary>
     /// Initialize ViewModel based on an existing <see cref="ImportProfile"/> object
     /// </summary>
     /// <param name="serviceManager">Reference to API based services</param>
     /// <param name="importProfile">ImportProfile instance</param>
-    protected ImportProfileViewModel(IServiceManager serviceManager, ImportProfile? importProfile) 
+    protected ImportProfileViewModel(IServiceManager serviceManager, ImportProfile? importProfile)
         : base(serviceManager, serviceManager.CreateLogger(typeof(ImportProfileViewModel)))
     {
         if (importProfile is null)
@@ -243,6 +276,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             _transactionDateColumnName = string.Empty;
             _payeeColumnName = string.Empty;
             _memoColumnName = string.Empty;
+            _memoColumnNames = [];
             _amountColumnName = string.Empty;
             _additionalSettingCreditValue = AdditionalSettingsForCreditValues.NoSettings;
             _creditColumnName = string.Empty;
@@ -266,6 +300,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             _transactionDateColumnName = importProfile.TransactionDateColumnName ?? string.Empty;
             _payeeColumnName = importProfile.PayeeColumnName ?? string.Empty;
             _memoColumnName = importProfile.MemoColumnName ?? string.Empty;
+            _memoColumnNames = DeserializeMemoColumnNames(_memoColumnName);
             _amountColumnName = importProfile.AmountColumnName ?? string.Empty;
             _additionalSettingCreditValue = (AdditionalSettingsForCreditValues)importProfile.AdditionalSettingCreditValue;
             _creditColumnName = importProfile.CreditColumnName ?? string.Empty;
@@ -275,7 +310,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             _additionalSettingAmountCleanupValue = importProfile.AdditionalSettingAmountCleanupValue ?? string.Empty;
         }
     }
-    
+
     /// <summary>
     /// Initialize a copy of the passed ViewModel
     /// </summary>
@@ -293,6 +328,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
         _transactionDateColumnName = viewModel.TransactionDateColumnName;
         _payeeColumnName = viewModel.PayeeColumnName;
         _memoColumnName = viewModel.MemoColumnName;
+        _memoColumnNames = [..viewModel.MemoColumnNames];
         _amountColumnName = viewModel.AmountColumnName;
         _additionalSettingCreditValue = viewModel.AdditionalSettingCreditValue;
         _creditColumnName = viewModel.CreditColumnName;
@@ -312,7 +348,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
     {
         return new ImportProfileViewModel(serviceManager, importProfile);
     }
-    
+
     /// <summary>
     /// Create a copy of this ViewModel to be used for modification
     /// </summary>
@@ -322,7 +358,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
     {
         return new ImportProfileViewModel(viewModel);
     }
-    
+
     /// <summary>
     /// Initialize ViewModel used to create a new <see cref="ImportProfile"/> object
     /// </summary>
@@ -342,9 +378,9 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
     }
 
     #endregion
-    
+
     #region Modification Handler
-    
+
     internal override ImportProfile ConvertToDto()
     {
         return new ImportProfile()
@@ -369,7 +405,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             AdditionalSettingAmountCleanupValue = AdditionalSettingAmountCleanupValue
         };
     }
-    
+
     /// <summary>
     /// Creates a new <see cref="ImportProfile"/> in the database based on ViewModel data
     /// </summary>
@@ -382,7 +418,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             var importProfileDto = ConvertToDto();
             ServiceManager.ImportProfileService.Create(importProfileDto);
             ImportProfileId = importProfileDto.Id;
-            
+
             return new ViewModelOperationResult(true);
         }
         catch (ServiceException e)
@@ -395,7 +431,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             return new ViewModelOperationResult(false, "An unexpected error occurred. Please check the logs for more details.");
         }
     }
-    
+
     /// <summary>
     /// Updates data for the <see cref="ImportProfile"/>  in the database based on ViewModel data
     /// </summary>
@@ -417,7 +453,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             return new ViewModelOperationResult(false, "An unexpected error occurred. Please check the logs for more details.");
         }
     }
-    
+
     /// <summary>
     /// Deletes the <see cref="ImportProfile"/> from the database based on ViewModel data
     /// </summary>
@@ -440,33 +476,33 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             return new ViewModelOperationResult(false, "An unexpected error occurred. Please check the logs for more details.");
         }
     }
-    
+
     #endregion
 
     #region IEquatable & IComparable Implementation
-    
+
     public bool Equals(ImportProfileViewModel? other)
     {
         if (other is null) return false;
         if (ReferenceEquals(this, other)) return true;
-        return 
-            _importProfileId.Equals(other._importProfileId) && 
-            _profileName == other._profileName && 
-            _account.Equals(other._account) && 
-            _headerRow == other._headerRow && 
-            _delimiter == other._delimiter && 
-            _textQualifier == other._textQualifier && 
-            _dateFormat == other._dateFormat && 
-            _numberFormat == other._numberFormat && 
-            _transactionDateColumnName == other._transactionDateColumnName && 
-            _payeeColumnName == other._payeeColumnName && 
-            _memoColumnName == other._memoColumnName && 
-            _amountColumnName == other._amountColumnName && 
-            _additionalSettingCreditValue == other._additionalSettingCreditValue && 
-            _creditColumnName == other._creditColumnName && 
-            _creditColumnIdentifierColumnName == other._creditColumnIdentifierColumnName && 
-            _creditColumnIdentifierValue == other._creditColumnIdentifierValue && 
-            _additionalSettingAmountCleanup == other._additionalSettingAmountCleanup && 
+        return
+            _importProfileId.Equals(other._importProfileId) &&
+            _profileName == other._profileName &&
+            _account.Equals(other._account) &&
+            _headerRow == other._headerRow &&
+            _delimiter == other._delimiter &&
+            _textQualifier == other._textQualifier &&
+            _dateFormat == other._dateFormat &&
+            _numberFormat == other._numberFormat &&
+            _transactionDateColumnName == other._transactionDateColumnName &&
+            _payeeColumnName == other._payeeColumnName &&
+            _memoColumnName == other._memoColumnName &&
+            _amountColumnName == other._amountColumnName &&
+            _additionalSettingCreditValue == other._additionalSettingCreditValue &&
+            _creditColumnName == other._creditColumnName &&
+            _creditColumnIdentifierColumnName == other._creditColumnIdentifierColumnName &&
+            _creditColumnIdentifierValue == other._creditColumnIdentifierValue &&
+            _additionalSettingAmountCleanup == other._additionalSettingAmountCleanup &&
             _additionalSettingAmountCleanupValue == other._additionalSettingAmountCleanupValue;
     }
 
@@ -501,13 +537,55 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
         hashCode.Add(_additionalSettingAmountCleanupValue);
         return hashCode.ToHashCode();
     }
-    
+
     public int CompareTo(ImportProfileViewModel? other)
     {
         return string.Compare(_profileName, other?.ProfileName, StringComparison.Ordinal);
     }
 
     public override string ToString() => ProfileName;
-    
+
+    #endregion
+
+    #region Memo Column Mapping Helpers
+
+    private static List<string> DeserializeMemoColumnNames(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return [];
+
+        var trimmedValue = value.Trim();
+        if (!trimmedValue.StartsWith("[")) return [trimmedValue];
+
+        try
+        {
+            var parsedValues = JsonSerializer.Deserialize<List<string>>(trimmedValue);
+            return NormalizeMemoColumnNames(parsedValues);
+        }
+        catch (JsonException)
+        {
+            return [trimmedValue];
+        }
+    }
+
+    private static List<string> NormalizeMemoColumnNames(IEnumerable<string>? value)
+    {
+        return value?
+            .Where(i => !string.IsNullOrWhiteSpace(i))
+            .Select(i => i.Trim())
+            .Distinct()
+            .ToList() ?? [];
+    }
+
+    private static string SerializeMemoColumnNames(IEnumerable<string>? value)
+    {
+        var memoColumnNames = NormalizeMemoColumnNames(value);
+        return memoColumnNames.Count switch
+        {
+            0 => string.Empty,
+            1 => memoColumnNames[0],
+            _ => JsonSerializer.Serialize(memoColumnNames)
+        };
+    }
+
     #endregion
 }

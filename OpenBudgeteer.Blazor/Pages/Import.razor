@@ -206,8 +206,11 @@
                 <MudItem xs="6"
                          sm="3">
                     <MudSelect T="string"
-                               @bind-Value="_dataContext.ModifiedImportProfile.MemoColumnName"
-                               Label="Memo:">
+                               @bind-SelectedValues="_dataContext.ModifiedImportProfile.MemoColumnNames"
+                               Label="Memo:"
+                               MultiSelection="true"
+                               MultiSelectionTextFunc="@(items => MultiSelectionTextHelper.GetText(items, "Columns"))"
+                               SelectAll="true">
                         @foreach (var column in _dataContext.IdentifiedColumns)
                         {
                             <MudSelectItem Value="@column">

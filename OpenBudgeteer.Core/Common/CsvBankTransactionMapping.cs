@@ -37,7 +37,7 @@ internal class CsvBankTransactionMapping : CsvMapping<ParsedBankTransaction>
             return base.InternalConvert(value, out result);
         }
     }
-    
+
     /// <summary>
     /// Definition on how CSV columns should be mapped to <see cref="ImportProfile"/>
     /// </summary>
@@ -49,20 +49,31 @@ internal class CsvBankTransactionMapping : CsvMapping<ParsedBankTransaction>
     /// <param name="identifiedColumns">Collection of all CSV columns</param>
     public CsvBankTransactionMapping(ImportProfileViewModel importProfile, IReadOnlyCollection<string> identifiedColumns)
     {
+        var identifiedColumnsList = identifiedColumns.ToList();
+        var memoColumnName = importProfile.MemoColumnNames
+            .FirstOrDefault(columnName =>
+                columnName != importProfile.PayeeColumnName &&
+                columnName != importProfile.TransactionDateColumnName &&
+                columnName != importProfile.AmountColumnName &&
+                columnName != importProfile.CreditColumnName &&
+                columnName != importProfile.CreditColumnIdentifierColumnName)
+            ?? importProfile.MemoColumnNames.FirstOrDefault()
+            ?? importProfile.MemoColumnName;
+
         // Mandatory
         MapProperty(
-            identifiedColumns.ToList().IndexOf(importProfile.MemoColumnName),
+            identifiedColumnsList.IndexOf(memoColumnName) + 1,
             x => x.Memo);
         MapProperty(
-            identifiedColumns.ToList().IndexOf(importProfile.TransactionDateColumnName),
-            x => x.TransactionDate, 
+            identifiedColumnsList.IndexOf(importProfile.TransactionDateColumnName) + 1,
+            x => x.TransactionDate,
             new DateTimeConverter(importProfile.DateFormat));
-        
+
         // Optional
         if (!string.IsNullOrEmpty(importProfile.PayeeColumnName) && importProfile.PayeeColumnName != "---Select Column---")
         {
             MapProperty(
-                identifiedColumns.ToList().IndexOf(importProfile.PayeeColumnName), 
+                identifiedColumnsList.IndexOf(importProfile.PayeeColumnName) + 1,
                 x => x.Payee);
         }
 
@@ -77,8 +88,8 @@ internal class CsvBankTransactionMapping : CsvMapping<ParsedBankTransaction>
 
                     var debitValue = string.IsNullOrEmpty(importProfile.AmountColumnName)
                         ? null
-                        : row.Tokens[identifiedColumns.ToList().IndexOf(importProfile.AmountColumnName)];
-                    var creditValue = row.Tokens[identifiedColumns.ToList().IndexOf(importProfile.CreditColumnName)];
+                        : row.Tokens[identifiedColumnsList.IndexOf(importProfile.AmountColumnName) + 1];
+                    var creditValue = row.Tokens[identifiedColumnsList.IndexOf(importProfile.CreditColumnName) + 1];
 
                     if (string.IsNullOrWhiteSpace(debitValue) && string.IsNullOrWhiteSpace(creditValue)) return false;
 
@@ -86,7 +97,7 @@ internal class CsvBankTransactionMapping : CsvMapping<ParsedBankTransaction>
                     var converter = AmountDecimalConverter.CreateConverter(importProfile);
                     converter.TryConvert(debitValue, out var parsedDebitValue);
                     converter.TryConvert(creditValue, out var parsedCreditValue);
-                    
+
                     if (parsedDebitValue > 0)
                     {
                         transaction.Amount = parsedDebitValue;
@@ -107,12 +118,12 @@ internal class CsvBankTransactionMapping : CsvMapping<ParsedBankTransaction>
                     if (string.IsNullOrEmpty(importProfile.CreditColumnIdentifierColumnName)) return false;
                     if (string.IsNullOrEmpty(importProfile.CreditColumnIdentifierValue)) return false;
 
-                    var amountValue = row.Tokens[identifiedColumns.ToList().IndexOf(importProfile.AmountColumnName)];
-                    var creditColumnIdentifierValue = 
-                        row.Tokens[identifiedColumns.ToList().IndexOf(importProfile.CreditColumnIdentifierColumnName)];
+                    var amountValue = row.Tokens[identifiedColumnsList.IndexOf(importProfile.AmountColumnName) + 1];
+                    var creditColumnIdentifierValue =
+                        row.Tokens[identifiedColumnsList.IndexOf(importProfile.CreditColumnIdentifierColumnName) + 1];
 
                     if (string.IsNullOrWhiteSpace(amountValue)) return false;
-                    
+
                     var converter = AmountDecimalConverter.CreateConverter(importProfile);
                     converter.TryConvert(amountValue, out var parsedAmountValue);
 
@@ -127,7 +138,7 @@ internal class CsvBankTransactionMapping : CsvMapping<ParsedBankTransaction>
             case ImportProfileViewModel.AdditionalSettingsForCreditValues.NoSettings:
             default:
                 MapProperty(
-                    identifiedColumns.ToList().IndexOf(importProfile.AmountColumnName!),
+                    identifiedColumnsList.IndexOf(importProfile.AmountColumnName!) + 1,
                     x => x.Amount,
                     AmountDecimalConverter.CreateConverter(importProfile));
                 break;

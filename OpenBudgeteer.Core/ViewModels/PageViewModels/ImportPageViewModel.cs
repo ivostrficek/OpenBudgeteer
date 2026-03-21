@@ -21,14 +21,14 @@ namespace OpenBudgeteer.Core.ViewModels.PageViewModels;
 public class ImportPageViewModel : ViewModelBase
 {
     /// <summary>
-    /// Helper Record to better handle Duplicates 
+    /// Helper Record to better handle Duplicates
     /// </summary>
     /// <param name="ParsedBankTransaction">Result from <see cref="TinyCsvParser"/></param>
     /// <param name="Duplicates">Identified Duplicates that belong to the parsed Transaction</param>
     public record Duplicate(
         CsvMappingResult<ParsedBankTransaction> ParsedBankTransaction,
         List<BankTransaction> Duplicates);
-    
+
     private string _filePath;
     /// <summary>
     /// Path to the file which should be imported
@@ -67,7 +67,7 @@ public class ImportPageViewModel : ViewModelBase
             if (value is not null) ModifiedImportProfile =  ImportProfileViewModel.CreateAsCopy(value);
         }
     }
-    
+
     private ImportProfileViewModel _modifiedImportProfile;
     /// <summary>
     /// Profile with import settings which can contain modifications set by the UI that have been not yet
@@ -112,7 +112,7 @@ public class ImportPageViewModel : ViewModelBase
         get => _validRecords;
         private set => Set(ref _validRecords, value);
     }
-    
+
     private int _potentialDuplicates;
     /// <summary>
     /// Number of records which have been identified as potential duplicate
@@ -144,7 +144,7 @@ public class ImportPageViewModel : ViewModelBase
     public readonly ObservableCollection<CsvMappingResult<ParsedBankTransaction>> ParsedRecords;
 
     /// <summary>
-    /// Collection of all parsed CSV records which are a potential duplicate of existing <see cref="BankTransaction"/> 
+    /// Collection of all parsed CSV records which are a potential duplicate of existing <see cref="BankTransaction"/>
     /// </summary>
     public readonly ObservableCollection<Duplicate> Duplicates;
 
@@ -155,7 +155,7 @@ public class ImportPageViewModel : ViewModelBase
     /// Basic constructor
     /// </summary>
     /// <param name="serviceManager">Reference to API based services</param>
-    public ImportPageViewModel(IServiceManager serviceManager) 
+    public ImportPageViewModel(IServiceManager serviceManager)
         : base(serviceManager, serviceManager.CreateLogger(typeof(ImportPageViewModel)))
     {
         AvailableImportProfiles = new ObservableCollection<ImportProfileViewModel>();
@@ -180,14 +180,14 @@ public class ImportPageViewModel : ViewModelBase
             LoadAvailableProfiles();
             SelectedImportProfile = null;
             ModifiedImportProfile = ImportProfileViewModel.CreateEmpty(ServiceManager);
-            
+
             // Handle available Accounts
             AvailableAccounts.Clear();
             foreach (var account in ServiceManager.AccountService.GetActiveAccounts())
             {
                 AvailableAccounts.Add(AccountViewModel.CreateFromAccount(ServiceManager, account));
             }
-            
+
             return new ViewModelOperationResult(true);
         }
         catch (ServiceException e)
@@ -198,7 +198,7 @@ public class ImportPageViewModel : ViewModelBase
         {
             Logger.LogError(e, "An unexpected error occurred.");
             return new ViewModelOperationResult(false, "An unexpected error occurred. Please check the logs for more details.");
-        }       
+        }
     }
 
     /// <summary>
@@ -268,7 +268,7 @@ public class ImportPageViewModel : ViewModelBase
         {
             Logger.LogError(e, "An unexpected error occurred.");
             return new ViewModelOperationResult(false, "An unexpected error occurred. Please check the logs for more details.");
-        }   
+        }
     }
 
     /// <summary>
@@ -296,7 +296,7 @@ public class ImportPageViewModel : ViewModelBase
         try
         {
             IdentifiedColumns.Clear();
-            
+
             // Consistency checks
             if (_fileLines is null) return FallbackWithError("File content not loaded.");
             if (ModifiedImportProfile.HeaderRow < 1 || ModifiedImportProfile.HeaderRow > _fileLines.Length)
@@ -307,10 +307,15 @@ public class ImportPageViewModel : ViewModelBase
             var columns = headerLine.Split(ModifiedImportProfile.Delimiter);
             foreach (var column in columns)
             {
-                if (!string.IsNullOrEmpty(column))
-                    IdentifiedColumns.Add(column.Trim(ModifiedImportProfile.TextQualifier)); // Exclude TextQualifier
+                var normalizedColumn = column
+                    .Trim()
+                    .Trim(ModifiedImportProfile.TextQualifier)
+                    .Trim(); // Exclude text qualifier and trailing line ending whitespace
+
+                if (!string.IsNullOrEmpty(normalizedColumn))
+                    IdentifiedColumns.Add(normalizedColumn);
             }
-            
+
             // Make an initial selection after loading headers if possible
             if (IdentifiedColumns.Count == 0) return FallbackWithError("No headers found.");
             if (SelectedImportProfile is null)
@@ -319,29 +324,30 @@ public class ImportPageViewModel : ViewModelBase
                 // No profile has been selected, column mapping is being created from scratch
                 ModifiedImportProfile.TransactionDateColumnName = firstSelection;
                 ModifiedImportProfile.PayeeColumnName = firstSelection;
-                ModifiedImportProfile.MemoColumnName = firstSelection;
+                ModifiedImportProfile.MemoColumnNames = [firstSelection];
                 ModifiedImportProfile.AmountColumnName = firstSelection;
                 ModifiedImportProfile.CreditColumnName = firstSelection;
                 ModifiedImportProfile.CreditColumnIdentifierColumnName = firstSelection;
             }
             else
             {
-                // A profile has been selected, check if the columns really exist, otherwise reset 
+                // A profile has been selected, check if the columns really exist, otherwise reset
                 // This can also potentially restore existing column mapping in case the header row number had to be updated
                 ModifiedImportProfile.TransactionDateColumnName =
                     GetAssignableColumnName(SelectedImportProfile.TransactionDateColumnName);
-                ModifiedImportProfile.PayeeColumnName = 
+                ModifiedImportProfile.PayeeColumnName =
                     GetAssignableColumnName(SelectedImportProfile.PayeeColumnName);
-                ModifiedImportProfile.MemoColumnName = 
-                    GetAssignableColumnName(SelectedImportProfile.MemoColumnName);
-                ModifiedImportProfile.AmountColumnName = 
+                ModifiedImportProfile.MemoColumnNames = SelectedImportProfile.MemoColumnNames
+                    .Where(IdentifiedColumns.Contains)
+                    .ToList();
+                ModifiedImportProfile.AmountColumnName =
                     GetAssignableColumnName(SelectedImportProfile.AmountColumnName);
-                ModifiedImportProfile.CreditColumnName = 
+                ModifiedImportProfile.CreditColumnName =
                     GetAssignableColumnName(SelectedImportProfile.CreditColumnName);
-                ModifiedImportProfile.CreditColumnIdentifierColumnName = 
+                ModifiedImportProfile.CreditColumnIdentifierColumnName =
                     GetAssignableColumnName(SelectedImportProfile.CreditColumnIdentifierColumnName);
             }
-            
+
             return new ViewModelOperationResult(true);
         }
         catch (Exception e)
@@ -359,15 +365,15 @@ public class ImportPageViewModel : ViewModelBase
         {
             // Something went wrong, reset current mapping
             ModifiedImportProfile.PayeeColumnName = string.Empty;
-            ModifiedImportProfile.MemoColumnName = string.Empty;
+            ModifiedImportProfile.MemoColumnNames = [];
             ModifiedImportProfile.AmountColumnName = string.Empty;
             ModifiedImportProfile.CreditColumnName = string.Empty;
             ModifiedImportProfile.CreditColumnIdentifierColumnName = string.Empty;
-            
+
             return new ViewModelOperationResult(false, $"Unable to load Headers: {message}");
         }
     }
-    
+
     /// <summary>
     /// Reads the file and parses the content to a set of <see cref="BankTransaction"/>.
     /// Results will be stored in <see cref="ParsedRecords"/>
@@ -383,7 +389,7 @@ public class ImportPageViewModel : ViewModelBase
             // Run pre-checks
             if (string.IsNullOrEmpty(ModifiedImportProfile.NumberFormat)) return ReturnWithError("Missing Number Format");
             if (string.IsNullOrEmpty(ModifiedImportProfile.DateFormat)) return ReturnWithError("Missing Date Format");
-            if (string.IsNullOrEmpty(ModifiedImportProfile.MemoColumnName)) return ReturnWithError("Missing Mapping for Memo");
+            if (!ModifiedImportProfile.MemoColumnNames.Any()) return ReturnWithError("Missing Mapping for Memo");
             if (string.IsNullOrEmpty(ModifiedImportProfile.TransactionDateColumnName)) return ReturnWithError("Missing Mapping for Transaction Date");
             if (string.IsNullOrEmpty(ModifiedImportProfile.AmountColumnName)) return ReturnWithError("Missing Mapping for Amount");
             if (ModifiedImportProfile.Account.AccountId == Guid.Empty) return ReturnWithError("No target account selected");
@@ -407,6 +413,7 @@ public class ImportPageViewModel : ViewModelBase
 
             // Parse Csv File
             var parsedResults = csvParser.ReadFromString(csvReaderOptions, stringBuilder.ToString()).ToList();
+            ApplyMultiColumnMemoMapping(parsedResults, tokenizer);
 
             ParsedRecords.Clear();
             Duplicates.Clear();
@@ -438,6 +445,41 @@ public class ImportPageViewModel : ViewModelBase
         }
     }
 
+    private void ApplyMultiColumnMemoMapping(
+        IReadOnlyList<CsvMappingResult<ParsedBankTransaction>> parsedResults,
+        RFC4180Tokenizer tokenizer)
+    {
+        if (_fileLines is null) return;
+
+        var memoColumnIndices = ModifiedImportProfile.MemoColumnNames
+            .Select(columnName => IdentifiedColumns.IndexOf(columnName))
+            .Where(i => i >= 0)
+            .ToList();
+
+        if (memoColumnIndices.Count <= 1) return;
+
+        for (var i = 0; i < parsedResults.Count; i++)
+        {
+            var parsedResult = parsedResults[i];
+            if (!parsedResult.IsValid || parsedResult.Result is null) continue;
+
+            var fileLineIndex = ModifiedImportProfile.HeaderRow + i;
+            if (fileLineIndex >= _fileLines.Length) break;
+
+            var tokens = tokenizer.Tokenize(_fileLines[fileLineIndex]);
+            parsedResult.Result.Memo = string.Join(
+                " - ",
+                memoColumnIndices
+                    .Where(index => index < tokens.Length)
+                    .Select(index => tokens[index]
+                        .Trim()
+                        .Trim(ModifiedImportProfile.TextQualifier)
+                        .Trim())
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .ToList());
+        }
+    }
+
     /// <summary>
     /// Update counts of several statistics
     /// </summary>
@@ -450,7 +492,7 @@ public class ImportPageViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Checks each parsed CSV records on potential existing <see cref="BankTransaction"/> 
+    /// Checks each parsed CSV records on potential existing <see cref="BankTransaction"/>
     /// </summary>
     private async Task DuplicateCheckOnParsedRecordsAsync()
     {
@@ -469,7 +511,7 @@ public class ImportPageViewModel : ViewModelBase
                     transactions,
                     i => i.Result.AsBankTransaction(),
                     j => j,
-                    (parsedRecord, matches) => 
+                    (parsedRecord, matches) =>
                         new { ParsedRecord = parsedRecord, MatchList = matches.ToList() },
                     new DuplicateMatchComparer())
                 .ToList();
@@ -585,7 +627,7 @@ public class ImportPageViewModel : ViewModelBase
         var result = ModifiedImportProfile.SaveProfile();
         LoadAvailableProfiles();
         SelectedImportProfile = ModifiedImportProfile; //Setter will automatically create a detached copy for ModifiedImportProfile
-        
+
         return result;
     }
 
