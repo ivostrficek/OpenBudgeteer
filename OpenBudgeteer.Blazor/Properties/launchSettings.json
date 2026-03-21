@@ -20,9 +20,21 @@
       "launchBrowser": true,
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "Logging__LogLevel__Default": "Warning"
+        "Logging__LogLevel__Default": "Warning",
+        "CONNECTION_PROVIDER":"postgres",
+        "CONNECTION_SERVER":"localhost",
+        "CONNECTION_PORT":5432,
+        "CONNECTION_DATABASE":"openbudgeteer",
+        "CONNECTION_USER":"openbudgeteer",
+        "CONNECTION_PASSWORD":"openbudgeteer",
+        "CONNECTION_REDIS_SERVER":"localhost",
+        "CONNECTION_REDIS_PORT":6379,
+        "CONNECTION_REDIS_PREFIX":"openbudgeteer",
+        "APPSETTINGS_CULTURE":"es-ES",
+        "APPSETTINGS_AUTH_ENABLED":"false",
+        "APPSETTINGS_DEMO_DATA": "true"
       },
-      "applicationUrl": "https://localhost:5001;http://localhost:5000"
+      "applicationUrl": "http://localhost:5000"
     },
     "Docker": {
       "commandName": "Docker",
