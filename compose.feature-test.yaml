@@ -1,0 +1,76 @@
+name: openbudgeteer-dev
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openbudgeteer-feature-app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      CONNECTION_PROVIDER: postgres
+      CONNECTION_SERVER: db
+      CONNECTION_PORT: 5432
+      CONNECTION_DATABASE: openbudgeteer_feature
+      CONNECTION_USER: openbudgeteer_feature
+      CONNECTION_PASSWORD: openbudgeteer_feature
+      CONNECTION_REDIS_SERVER: redis
+      CONNECTION_REDIS_PORT: 6379
+      CONNECTION_REDIS_PREFIX: openbudgeteer-feature
+      APPSETTINGS_CULTURE: es-ES
+      APPSETTINGS_AUTH_ENABLED: "false"
+      APPSETTINGS_DEMO_DATA: "false"
+    ports:
+      - "18081:8080"
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    container_name: openbudgeteer-feature-db
+    environment:
+      POSTGRES_DB: openbudgeteer_feature
+      POSTGRES_USER: openbudgeteer_feature
+      POSTGRES_PASSWORD: openbudgeteer_feature
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openbudgeteer_feature -d openbudgeteer_feature"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    volumes:
+      - postgres_feature_data:/var/lib/postgresql/data
+    ports:
+      - "15432:5432"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: openbudgeteer-feature-redis
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+    volumes:
+      - redis_feature_data:/data
+    ports:
+      - "16379:6379"
+    restart: unless-stopped
+
+volumes:
+  postgres_feature_data:
+    name: openbudgeteer_feature_postgres_data
+  redis_feature_data:
+    name: openbudgeteer_feature_redis_data
+
+networks:
+  default:
+    name: openbudgeteer_feature_default
+
+
