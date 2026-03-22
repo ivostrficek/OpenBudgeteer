@@ -16,58 +16,58 @@ namespace OpenBudgeteer.Core.ViewModels.EntityViewModels;
 public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquatable<TransactionViewModel>, IComparable<TransactionViewModel>
 {
     #region Properties & Fields
-    
+
     /// <summary>
     /// Database Id of the BankTransaction
     /// </summary>
     public readonly Guid TransactionId;
-    
+
     private AccountViewModel _selectedAccount;
     /// <summary>
     /// ViewModel instance of the selected Account
     /// </summary>
     public AccountViewModel SelectedAccount
     {
-        get => _selectedAccount; 
+        get => _selectedAccount;
         set => Set(ref _selectedAccount, value);
     }
-    
+
     private DateOnly _transactionDate;
     /// <summary>
-    /// Booking Date of the BankTransaction 
+    /// Booking Date of the BankTransaction
     /// </summary>
-    public DateOnly TransactionDate 
-    { 
+    public DateOnly TransactionDate
+    {
         get => _transactionDate;
         set => Set(ref _transactionDate, value);
     }
-    
+
     private string _payee;
     /// <summary>
     /// Payee of the BankTransaction
     /// </summary>
-    public string Payee 
-    { 
+    public string Payee
+    {
         get => _payee;
         set => Set(ref _payee, value);
     }
-    
+
     private string _memo;
     /// <summary>
     /// Memo of the BankTransaction
     /// </summary>
-    public string Memo 
-    { 
+    public string Memo
+    {
         get => _memo;
         set => Set(ref _memo, value);
     }
-    
+
     private decimal _amount;
     /// <summary>
     /// Amount of the BankTransaction
     /// </summary>
-    public decimal Amount 
-    { 
+    public decimal Amount
+    {
         get => _amount;
         set => Set(ref _amount, value);
     }
@@ -91,12 +91,12 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
         get => _isHovered;
         set => Set(ref _isHovered, value);
     }
-    
+
     /// <summary>
     /// Returns the difference between the transaction amount and the sum of all bucket amounts.
     /// </summary>
     public decimal Difference => Amount - Buckets.Sum(b => b.Amount);
-    
+
     private ObservableCollection<PartialBucketViewModel> _buckets;
     /// <summary>
     /// Collection of Buckets which are assigned to this Transaction
@@ -111,18 +111,18 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     /// Helper collection to list all existing Account
     /// </summary>
     public readonly ObservableCollection<AccountViewModel> AvailableAccounts;
-    
+
     /// <summary>
     /// Helper collection to list all existing Buckets
     /// </summary>
     private readonly ObservableCollection<Bucket> _availableBuckets;
 
     private TransactionViewModel? _oldTransactionViewModelItem;
-    
+
     #endregion
-    
+
     #region Constructors
-    
+
     /// <summary>
     /// Initialize ViewModel based on an existing <see cref="BankTransaction"/> object (with Buckets)
     /// </summary>
@@ -131,15 +131,15 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     /// <param name="availableBuckets">List of all available <see cref="Bucket"/> from database. (Use a cached list here)</param>
     /// <param name="transaction">Transaction instance</param>
     protected TransactionViewModel(
-        IServiceManager serviceManager, 
-        IEnumerable<Account>? availableAccounts, 
-        IEnumerable<Bucket>? availableBuckets, 
+        IServiceManager serviceManager,
+        IEnumerable<Account>? availableAccounts,
+        IEnumerable<Bucket>? availableBuckets,
         BankTransaction? transaction) : base(serviceManager, serviceManager.CreateLogger(typeof(TransactionViewModel)))
     {
         _buckets = new();
         _availableBuckets = new();
         AvailableAccounts = new ObservableCollection<AccountViewModel>();
-        
+
         // Handle Accounts
         if (availableAccounts is not null)
         {
@@ -148,7 +148,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
                 AvailableAccounts.Add(AccountViewModel.CreateFromAccount(serviceManager, availableAccount));
             }
         }
-        
+
         // Handle Buckets
         if (availableBuckets is not null)
         {
@@ -173,11 +173,11 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
             _payee = string.Empty;
             _memo = string.Empty;
             _amount = 0;
-            
+
             // Add the "No Account" for pre-selection
             _selectedAccount = AccountViewModel.CreateFromAccount(serviceManager, noAccount);
             AvailableAccounts.Add(_selectedAccount);
-            
+
             // Create an empty Bucket Assignment if requested (required for "Create new Transaction")
             if (availableBuckets is not null)
             {
@@ -186,7 +186,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
                 emptyBucket.DeleteAssignmentRequest += DeleteRequestedBucketAssignment;
                 Buckets.Add(emptyBucket);
             }
-            
+
         }
         else
         {
@@ -195,7 +195,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
             _payee = transaction.Payee ?? string.Empty;
             _memo = transaction.Memo ?? string.Empty;
             _amount = transaction.Amount;
-            
+
             // Handle Accounts
             _selectedAccount = AccountViewModel.CreateFromAccount(serviceManager, transaction.Account);
             if (!SelectedAccount.IsActive)
@@ -203,15 +203,15 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
                 // Add inactive Account for selection
                 AvailableAccounts.Add(SelectedAccount);
             }
-            
+
             // Handle Buckets
             if (availableBuckets is null) return;
-                
+
             // Get all assigned Buckets for this transaction
             var budgetedTransactions = serviceManager.BudgetedTransactionService
                 .GetAllFromTransaction(transaction.Id)
                 .ToList();
-                
+
             if (budgetedTransactions.Any())
             {
                 // Create a PartialBucketViewModel for each assignment
@@ -231,7 +231,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
                     serviceManager,
                     transaction.Amount));
             }
-                    
+
             // Subscribe Event Handler for Amount Changes (must be always the last step) and assignment deletion requests
             foreach (var bucket in Buckets)
             {
@@ -255,28 +255,28 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
         _amount = viewModel.Amount;
         _inModification = viewModel.InModification;
         _isHovered = viewModel.IsHovered;
-        
+
         // Handle Buckets
         _buckets = new();
         foreach (var bucket in viewModel.Buckets)
         {
             _buckets.Add((PartialBucketViewModel)bucket.Clone());
         }
-        
+
         // Handle Available Accounts
         AvailableAccounts = new ObservableCollection<AccountViewModel>();
         foreach (var availableAccount in viewModel.AvailableAccounts)
         {
             AvailableAccounts.Add((AccountViewModel)availableAccount.Clone());
         }
-        
+
         // Handle Available Buckets
         _availableBuckets = new();
         foreach (var availableBucket in viewModel._availableBuckets)
         {
             _availableBuckets.Add(availableBucket);
         }
-        
+
         // Subscribe Event Handler for Amount Changes (must be always the last step) and assignment deletion requests
         foreach (var bucket in Buckets)
         {
@@ -284,7 +284,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
             bucket.DeleteAssignmentRequest += DeleteRequestedBucketAssignment;
         }
     }
-    
+
     /// <summary>
     /// Initialize ViewModel used to create a new <see cref="BankTransaction"/> object
     /// </summary>
@@ -295,14 +295,14 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
         var availableAccounts = serviceManager.AccountService
             .GetActiveAccounts()
             .ToList();
-        
+
         var currentMonth = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
         var availableBuckets = serviceManager.BucketService.GetActiveBuckets(currentMonth).ToList();
         var result = new TransactionViewModel(serviceManager, availableAccounts, availableBuckets, null);
-        
+
        return result;
     }
-    
+
     /// <summary>
     /// Initialize and return a new ViewModel based on an existing <see cref="BankTransaction"/> object including
     /// assigned Buckets
@@ -314,13 +314,13 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     /// <returns>New ViewModel instance</returns>
     public static TransactionViewModel CreateFromTransaction(
         IServiceManager serviceManager,
-        IEnumerable<Account> availableAccounts, 
-        IEnumerable<Bucket> availableBuckets, 
+        IEnumerable<Account> availableAccounts,
+        IEnumerable<Bucket> availableBuckets,
         BankTransaction transaction)
     {
         return new TransactionViewModel(serviceManager, availableAccounts, availableBuckets, transaction);
     }
-    
+
     /// <summary>
     /// Initialize ViewModel based on an existing  <see cref="BankTransaction"/> object including assigned Buckets.
     /// </summary>
@@ -330,14 +330,14 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     /// <param name="transaction">Transaction instance</param>
     /// <returns>New ViewModel instance</returns>
     public static async Task<TransactionViewModel> CreateFromTransactionAsync(
-        IServiceManager serviceManager, 
-        IEnumerable<Account> availableAccounts, 
-        IEnumerable<Bucket> availableBuckets, 
+        IServiceManager serviceManager,
+        IEnumerable<Account> availableAccounts,
+        IEnumerable<Bucket> availableBuckets,
         BankTransaction transaction)
     {
         return await Task.Run(() => CreateFromTransaction(serviceManager, availableAccounts, availableBuckets, transaction));
     }
-    
+
     /// <summary>
     /// Initialize ViewModel for displaying the <see cref="BankTransaction"/> object without assigned Buckets.
     /// Not to be used for any modification purposes
@@ -346,7 +346,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     /// <param name="transaction">Transaction instance</param>
     /// <returns>New ViewModel instance</returns>
     public static TransactionViewModel CreateFromTransactionWithoutBuckets(
-        IServiceManager serviceManager, 
+        IServiceManager serviceManager,
         BankTransaction transaction)
     {
         return new TransactionViewModel(serviceManager, null, null, transaction);
@@ -360,7 +360,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     /// <param name="transaction">Transaction instance</param>
     /// <returns>New ViewModel instance</returns>
     public static async Task<TransactionViewModel> CreateFromTransactionWithoutBucketsAsync(
-        IServiceManager serviceManager, 
+        IServiceManager serviceManager,
         BankTransaction transaction)
     {
         return await Task.Run(() => CreateFromTransactionWithoutBuckets(serviceManager, transaction));
@@ -374,7 +374,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     /// <param name="bucketMovement">BucketMovement which will be transformed</param>
     /// <returns>New ViewModel instance</returns>
     public static async Task<TransactionViewModel> CreateFromBucketMovementAsync(
-        IServiceManager serviceManager, 
+        IServiceManager serviceManager,
         BucketMovement bucketMovement)
     {
         return await Task.Run(() =>
@@ -403,9 +403,9 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     }
 
     #endregion
-    
+
     #region Modification Handler
-    
+
     internal override BankTransaction ConvertToDto()
     {
         return new BankTransaction()
@@ -418,7 +418,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
             Amount = Amount
         };
     }
-    
+
     internal BankTransaction ConvertToDtoWithBuckets()
     {
         var result = ConvertToDto();
@@ -427,15 +427,15 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
         {
             result.BudgetedTransactions.Add(new BudgetedTransaction()
             {
-                TransactionId = TransactionId, 
-                BucketId = bucket.SelectedBucketId, 
+                TransactionId = TransactionId,
+                BucketId = bucket.SelectedBucketId,
                 Amount = bucket.Amount
             });
         }
 
         return result;
     }
-    
+
     /// <summary>
     /// Adds a bucket item.
     /// </summary>
@@ -446,12 +446,12 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     {
         newBucketItem ??= PartialBucketViewModel.CreateNoSelection(ServiceManager);
         newBucketItem.Amount = amount;
-            
+
         newBucketItem.AmountChanged += CheckBucketAssignments;
         newBucketItem.DeleteAssignmentRequest += DeleteRequestedBucketAssignment;
         Buckets.Add(newBucketItem);
     }
-    
+
     /// <summary>
     /// Event that checks amount for all assigned Buckets and creates or removes an "empty item"
     /// </summary>
@@ -525,7 +525,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
                     ? ConvertToDto()
                     : ConvertToDtoWithBuckets());
             }
-            
+
             _oldTransactionViewModelItem = null;
             InModification = false;
             return new ViewModelOperationResult(true);
@@ -543,7 +543,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
 
     /// <summary>
     /// Executes several data consistency checks (e.g. Bucket assignment, pending amount etc.) to see if changes
-    /// can be stored in the database 
+    /// can be stored in the database
     /// </summary>
     /// <returns>Object which contains information and results of this method</returns>
     public ViewModelOperationResult PerformConsistencyCheck()
@@ -553,7 +553,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
 
     /// <summary>
     /// Executes several data consistency checks (e.g. Bucket assignment, pending amount etc.) to see if changes
-    /// can be stored in the database 
+    /// can be stored in the database
     /// </summary>
     /// <param name="hasNoSelectionBucket">Will be set to true if Transaction has a "No Selection" Bucket assigned</param>
     /// <returns>Object which contains information and results of this method</returns>
@@ -567,7 +567,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
         // Deactivated check to allow edits of transactions assigned to inactive accounts (see #308)
         //if (!SelectedAccount.IsActive) return new ViewModelOperationResult(false, "The selected Bank account is inactive.");
         if (Buckets.Count == 0) return new ViewModelOperationResult(false, "No Bucket assigned to this Transaction.");
-        
+
         foreach (var assignedBucket in Buckets)
         {
             if (assignedBucket.SelectedBucketId == Guid.Empty)
@@ -631,7 +631,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     public void CancelModification()
     {
         if (_oldTransactionViewModelItem is null) return;
-        
+
         SelectedAccount = _oldTransactionViewModelItem.SelectedAccount;
         TransactionDate = _oldTransactionViewModelItem.TransactionDate;
         Payee = _oldTransactionViewModelItem.Payee;
@@ -647,7 +647,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     }
 
     #endregion
-    
+
     #region Misc
 
     public void ProposeBucket()
@@ -657,7 +657,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
         Buckets.Clear();
         Buckets.Add(PartialBucketViewModel.CreateFromBucket(
             ServiceManager,
-            proposal, 
+            proposal,
             Amount));
     }
 
@@ -668,11 +668,9 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
         {
             // Check if all Rules of the RuleSet apply
             if (!ServiceManager.BucketRuleSetService.GetMappingRules(ruleSet.Id).All(DoesRuleApply)) continue;
-            
-            // Check if Bucket is valid for its month
-            if (TransactionDate < ruleSet.TargetBucket.ValidFrom) continue;
-            if (TransactionDate >= ruleSet.TargetBucket.IsInactiveFrom) continue;
-            
+
+            if (!ServiceManager.BucketService.IsActive(ruleSet.TargetBucketId, TransactionDate)) continue;
+
             // If all checks passed, use Bucket Id of the RuleSet
             targetBucketId = ruleSet.TargetBucketId;
             break;
@@ -706,7 +704,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
             return fieldValue!.ToLower();
         }
     }
-    
+
     #endregion
 
     #region IEquatable & IComparable Implementation
@@ -715,13 +713,13 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
     {
         if (other is null) return false;
         if (ReferenceEquals(this, other)) return true;
-        return 
-            TransactionId.Equals(other.TransactionId) && 
-            _selectedAccount.Equals(other._selectedAccount) && 
-            _transactionDate.Equals(other._transactionDate) && 
-            _payee == other._payee && 
-            _memo == other._memo && 
-            _amount == other._amount && 
+        return
+            TransactionId.Equals(other.TransactionId) &&
+            _selectedAccount.Equals(other._selectedAccount) &&
+            _transactionDate.Equals(other._transactionDate) &&
+            _payee == other._payee &&
+            _memo == other._memo &&
+            _amount == other._amount &&
             _buckets.Equals(other._buckets);
     }
 
@@ -745,7 +743,7 @@ public class TransactionViewModel : BaseEntityViewModel<BankTransaction>, IEquat
         hashCode.Add(_buckets);
         return hashCode.ToHashCode();
     }
-    
+
     public int CompareTo(TransactionViewModel? other)
     {
         return _transactionDate.CompareTo(other?.TransactionDate);

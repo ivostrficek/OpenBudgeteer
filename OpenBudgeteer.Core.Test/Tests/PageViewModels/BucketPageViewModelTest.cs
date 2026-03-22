@@ -43,12 +43,12 @@ public class BucketPageViewModelTest
         Assert.Equal(2, viewModel.BucketGroups.ElementAt(1).Position);
         Assert.Equal(3, viewModel.BucketGroups.ElementAt(2).Position);
     }
-    
+
     [Fact]
     public async Task CreateGroup_CheckGroupCreationAndPositions()
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-        
+
         var bucketGroups = new List<BucketGroup>()
         {
             new() { Name = "Bucket Group 1", Position = 1 },
@@ -64,11 +64,11 @@ public class BucketPageViewModelTest
         var viewModel = new BucketPageViewModel(serviceManager, monthSelectorViewModel);
         await viewModel.LoadDataAsync();
         Assert.Equal(3, viewModel.BucketGroups.Count);
-        
+
         viewModel.CreateEmptyGroup();
         var result = viewModel.NewBucketGroup!.CreateGroup();
         await viewModel.LoadDataAsync();
-        
+
         Assert.True(result.IsSuccessful);
         Assert.Equal(4, viewModel.BucketGroups.Count);
         Assert.Equal("New Bucket Group", viewModel.BucketGroups.ElementAt(0).Name);
@@ -80,12 +80,12 @@ public class BucketPageViewModelTest
         Assert.Equal(3, viewModel.BucketGroups.ElementAt(2).Position);
         Assert.Equal(4, viewModel.BucketGroups.ElementAt(3).Position);
     }
-    
+
     [Fact]
     public async Task DeleteGroup_CheckGroupDeletionAndPositions()
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-        
+
         var bucketGroups = new List<BucketGroup>()
         {
             new() { Name = "Bucket Group 1", Position = 1 },
@@ -103,28 +103,28 @@ public class BucketPageViewModelTest
 
         var groupToDelete = viewModel.BucketGroups.ElementAt(1);
         var result = groupToDelete.DeleteGroup();
-        
+
         Assert.True(result.IsSuccessful);
         Assert.True(result.ViewModelReloadRequired);
 
         await viewModel.LoadDataAsync();
-        
+
         Assert.Equal(2, viewModel.BucketGroups.Count);
         Assert.Equal("Bucket Group 1", viewModel.BucketGroups.ElementAt(0).Name);
         Assert.Equal("Bucket Group 2", viewModel.BucketGroups.ElementAt(1).Name);
         Assert.Equal(1, viewModel.BucketGroups.ElementAt(0).Position);
         Assert.Equal(2, viewModel.BucketGroups.ElementAt(1).Position);
-        
+
         // Reload ViewModel to see if changes has been also reflected onto the database
         await viewModel.LoadDataAsync();
-        
+
         Assert.Equal(2, viewModel.BucketGroups.Count);
         Assert.Equal("Bucket Group 1", viewModel.BucketGroups.ElementAt(0).Name);
         Assert.Equal("Bucket Group 2", viewModel.BucketGroups.ElementAt(1).Name);
         Assert.Equal(1, viewModel.BucketGroups.ElementAt(0).Position);
         Assert.Equal(2, viewModel.BucketGroups.ElementAt(1).Position);
     }
-    
+
     public static IEnumerable<object[]> TestData_LoadDataAsync_CheckBucketGroupAssignedBuckets =>
     [
         [new List<string> {"Bucket 1"}],
@@ -137,7 +137,7 @@ public class BucketPageViewModelTest
     public async Task LoadDataAsync_CheckBucketGroupAssignedBuckets(List<string> bucketNames)
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-        
+
         var testBucketGroup = new BucketGroup { Name = "Bucket Group", Position = 1 };
         serviceManager.BucketGroupService.Create(testBucketGroup);
 
@@ -153,14 +153,14 @@ public class BucketPageViewModelTest
             };
             serviceManager.BucketService.Create(newBucket);
         }
-            
+
         var monthSelectorViewModel = new YearMonthSelectorViewModel(serviceManager);
         var viewModel = new BucketPageViewModel(serviceManager, monthSelectorViewModel);
         await viewModel.LoadDataAsync();
-            
+
         var testObject = viewModel.BucketGroups
             .FirstOrDefault(i => i.BucketGroupId == testBucketGroup.Id);
-            
+
         Assert.NotNull(testObject);
         Assert.Equal(bucketNames.Count, testObject.Buckets.Count);
         foreach (var bucketName in bucketNames)
@@ -172,7 +172,7 @@ public class BucketPageViewModelTest
     public static IEnumerable<object[]> TestData_LoadDataAsync_CheckBucketSorting =>
     [
         [
-            new List<string> {"A_Bucket 1", "C_Bucket 2", "B_Bucket 3"}, 
+            new List<string> {"A_Bucket 1", "C_Bucket 2", "B_Bucket 3"},
             new List<string> {"A_Bucket 1", "B_Bucket 3", "C_Bucket 2"}
         ]
     ];
@@ -182,7 +182,7 @@ public class BucketPageViewModelTest
     public async Task LoadDataAsync_CheckBucketSorting(List<string> bucketNamesUnsorted, List<string> expectedBucketNamesSorted)
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-        
+
         var testBucketGroup = new BucketGroup { Name = "Bucket Group", Position = 1 };
         serviceManager.BucketGroupService.Create(testBucketGroup);
 
@@ -198,7 +198,7 @@ public class BucketPageViewModelTest
             };
             serviceManager.BucketService.Create(newBucket);
         }
-        
+
         var monthSelectorViewModel = new YearMonthSelectorViewModel(serviceManager);
         var viewModel = new BucketPageViewModel(serviceManager, monthSelectorViewModel);
         await viewModel.LoadDataAsync();
@@ -229,7 +229,7 @@ public class BucketPageViewModelTest
         [new DateOnly(2010,1,1), new DateOnly(2009,1,1), true, new DateOnly(2009,1,1), false],
         // Inactive since last month
         [new DateOnly(2010,2,1), new DateOnly(2009,1,1), true, new DateOnly(2010,1,1), false],
-        // Inactive starting next month                  
+        // Inactive starting next month
         [new DateOnly(2010,1,1), new DateOnly(2010,1,1), true, new DateOnly(2010,2,1), true],
         // Active starting next month but already inactive in the future
         [new DateOnly(2010,1,1), new DateOnly(2010,2,1), true, new DateOnly(2010,3,1), false]
@@ -246,7 +246,7 @@ public class BucketPageViewModelTest
         )
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-        
+
         var testAccount = new Account {IsActive = 1, Name = "Account"};
         var testBucketGroup = new BucketGroup {Name = "Bucket Group", Position = 1};
 
@@ -269,7 +269,7 @@ public class BucketPageViewModelTest
         };
 
         serviceManager.BucketService.Create(testBucket);
-            
+
         var monthSelectorViewModel = new YearMonthSelectorViewModel(serviceManager)
         {
             SelectedYear = testMonth.Year,
@@ -277,10 +277,10 @@ public class BucketPageViewModelTest
         };
         var viewModel = new BucketPageViewModel(serviceManager, monthSelectorViewModel);
         await viewModel.LoadDataAsync();
-        
+
         var bucketGroup = viewModel.BucketGroups.FirstOrDefault(i => i.BucketGroupId == testBucketGroup.Id);
         Assert.NotNull(bucketGroup);
-        
+
         Assert.Equal(expectedBucketAvailable, bucketGroup.Buckets.Any());
     }
 
@@ -288,30 +288,30 @@ public class BucketPageViewModelTest
     public async Task LoadDataAsync_CheckValidFromHandling()
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-            
+
         var testAccount = new Account {IsActive = 1, Name = "Account"};
         var testBucketGroup = new BucketGroup {Name = "Bucket Group", Position = 1};
 
         serviceManager.AccountService.Create(testAccount);
         serviceManager.BucketGroupService.Create(testBucketGroup);
-            
+
         var testBucket1 = new Bucket
         {
-            BucketGroupId = testBucketGroup.Id, 
+            BucketGroupId = testBucketGroup.Id,
             Name = "Bucket Active Current Month",
             ValidFrom = new DateOnly(2010, 1, 1),
             CurrentVersion = new BucketVersion { Version = 1, BucketType = 1 }
         };
         var testBucket2 = new Bucket
         {
-            BucketGroupId = testBucketGroup.Id, 
+            BucketGroupId = testBucketGroup.Id,
             Name = "Bucket Active Past",
             ValidFrom = new DateOnly(2009, 1, 1),
             CurrentVersion = new BucketVersion { Version = 1, BucketType = 1 }
         };
         var testBucket3 = new Bucket
         {
-            BucketGroupId = testBucketGroup.Id, 
+            BucketGroupId = testBucketGroup.Id,
             Name = "Bucket Active Future",
             ValidFrom = new DateOnly(2010, 2, 1),
             CurrentVersion = new BucketVersion { Version = 1, BucketType = 1 }
@@ -328,10 +328,10 @@ public class BucketPageViewModelTest
         };
         var viewModel = new BucketPageViewModel(serviceManager, monthSelectorViewModel);
         await viewModel.LoadDataAsync();
-        
+
         var bucketGroup = viewModel.BucketGroups.FirstOrDefault(i => i.BucketGroupId == testBucketGroup.Id);
         Assert.NotNull(bucketGroup);
-            
+
         Assert.Equal(2, bucketGroup.Buckets.Count);
         Assert.Contains(bucketGroup.Buckets, i => i.BucketId == testBucket1.Id);
         Assert.Contains(bucketGroup.Buckets, i => i.BucketId == testBucket2.Id);
@@ -342,7 +342,7 @@ public class BucketPageViewModelTest
     public async Task LoadDataAsync_CheckCalculatedValues()
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-            
+
         var testAccount = new Account {IsActive = 1, Name = "Account"};
         var testBucketGroup = new BucketGroup {Name = "Bucket Group", Position = 1};
 
@@ -351,19 +351,19 @@ public class BucketPageViewModelTest
 
         var testBucket1 = new Bucket
         {
-            BucketGroupId = testBucketGroup.Id, 
-            Name = "Bucket 1", 
+            BucketGroupId = testBucketGroup.Id,
+            Name = "Bucket 1",
             ValidFrom = new DateOnly(2010, 1, 1),
             CurrentVersion = new BucketVersion { Version = 1, BucketType = 1 }
         };
         var testBucket2 = new Bucket
         {
-            BucketGroupId = testBucketGroup.Id, 
-            Name = "Bucket 2", 
+            BucketGroupId = testBucketGroup.Id,
+            Name = "Bucket 2",
             ValidFrom = new DateOnly(2010, 1, 1),
             CurrentVersion = new BucketVersion { Version = 1, BucketType = 1 }
         };
-            
+
         serviceManager.BucketService.Create(testBucket1);
         serviceManager.BucketService.Create(testBucket2);
 
@@ -752,7 +752,7 @@ public class BucketPageViewModelTest
         [
             new Bucket
             {
-                Name = "120 until 2010-12, no input", ValidFrom = new DateOnly(2010,1,1), 
+                Name = "120 until 2010-12, no input", ValidFrom = new DateOnly(2010,1,1),
                 CurrentVersion = new BucketVersion() { Version = 1, BucketType = 4, BucketTypeYParam = 120, BucketTypeZParam = new DateOnly(2010,12,1) }
             },
             new List<BankTransaction>(),
@@ -938,6 +938,254 @@ public class BucketPageViewModelTest
         Assert.Equal(expectedProgress, testObject.Progress);
     }
 
+    public static IEnumerable<object[]> TestData_CheckWantAndDetailCalculation_Installments =>
+    [
+        [
+            new Bucket
+            {
+                Name = "500 in 10 installments, first month", ValidFrom = new DateOnly(2026,3,1),
+                CurrentVersion = new BucketVersion()
+                {
+                    Version = 1,
+                    BucketType = 5,
+                    BucketTypeXParam = 10,
+                    BucketTypeYParam = 500,
+                    BucketTypeZParam = new DateOnly(2026,3,1)
+                }
+            },
+            new List<BankTransaction>(),
+            new List<BucketMovement>(),
+            new DateOnly(2026,3,1),
+            50,
+            0,
+            0,
+            0,
+            "500 in 10 installments until 2026-12",
+            10
+        ],
+        [
+            new Bucket
+            {
+                Name = "500 in 10 installments, partially funded", ValidFrom = new DateOnly(2026,3,1),
+                CurrentVersion = new BucketVersion()
+                {
+                    Version = 1,
+                    BucketType = 5,
+                    BucketTypeXParam = 10,
+                    BucketTypeYParam = 500,
+                    BucketTypeZParam = new DateOnly(2026,3,1)
+                }
+            },
+            new List<BankTransaction>(),
+            new List<BucketMovement>
+            {
+                new() { MovementDate = new DateOnly(2026, 3, 1), Amount = 20 }
+            },
+            new DateOnly(2026,3,1),
+            30,
+            20,
+            0,
+            20,
+            "500 in 10 installments until 2026-12",
+            10
+        ],
+        [
+            new Bucket
+            {
+                Name = "500 in 3 installments, final month rounding", ValidFrom = new DateOnly(2026,1,1),
+                CurrentVersion = new BucketVersion()
+                {
+                    Version = 1,
+                    BucketType = 5,
+                    BucketTypeXParam = 3,
+                    BucketTypeYParam = 500,
+                    BucketTypeZParam = new DateOnly(2026,3,1)
+                }
+            },
+            new List<BankTransaction>(),
+            new List<BucketMovement>(),
+            new DateOnly(2026,5,1),
+            166.66m,
+            0,
+            0,
+            0,
+            "500 in 3 installments until 2026-05",
+            100
+        ]
+    ];
+
+    [Theory]
+    [MemberData(nameof(TestData_CheckWantAndDetailCalculation_Installments))]
+    public async Task LoadDataAsync_CheckWantAndDetailCalculation_Installments(
+        Bucket testBucket,
+        List<BankTransaction> testTransactions,
+        List<BucketMovement> testBucketMovements,
+        DateOnly testMonth,
+        decimal expectedWant,
+        decimal expectedIn,
+        decimal expectedActivity,
+        decimal expectedBalance,
+        string expectedDetails,
+        int expectedProgress)
+    {
+        var testObject = await ExecuteBucketCreationAndTransactionMovementsAsync(
+            testBucket,
+            testTransactions,
+            testBucketMovements,
+            testMonth);
+
+        Assert.Equal(expectedWant, testObject.Want);
+        Assert.Equal(expectedIn, testObject.In);
+        Assert.Equal(expectedActivity, testObject.Activity);
+        Assert.Equal(expectedBalance, testObject.Balance);
+        Assert.Equal(expectedDetails, testObject.Details);
+        Assert.Equal(expectedProgress, testObject.Progress);
+    }
+
+    public static IEnumerable<object[]> TestData_LoadDataAsync_InstallmentVisibility =>
+    [
+        [new DateOnly(2026, 2, 1), false],
+        [new DateOnly(2026, 3, 1), true],
+        [new DateOnly(2026, 12, 1), true],
+        [new DateOnly(2027, 1, 1), false]
+    ];
+
+    [Theory]
+    [MemberData(nameof(TestData_LoadDataAsync_InstallmentVisibility))]
+    public async Task LoadDataAsync_CheckInstallmentVisibility(DateOnly selectedMonth, bool expectedBucketVisible)
+    {
+        var serviceManager = new MockServiceManager(new MockDatabase());
+
+        var testBucketGroup = new BucketGroup { Name = "Bucket Group", Position = 1 };
+        serviceManager.BucketGroupService.Create(testBucketGroup);
+
+        serviceManager.BucketService.Create(new Bucket
+        {
+            BucketGroupId = testBucketGroup.Id,
+            Name = "Installment Bucket",
+            ValidFrom = new DateOnly(2026, 1, 1),
+            CurrentVersion = new BucketVersion
+            {
+                Version = 1,
+                BucketType = 5,
+                BucketTypeXParam = 10,
+                BucketTypeYParam = 500,
+                BucketTypeZParam = new DateOnly(2026, 3, 1),
+                ValidFrom = new DateOnly(2026, 1, 1)
+            }
+        });
+
+        var monthSelectorViewModel = new YearMonthSelectorViewModel(serviceManager)
+        {
+            SelectedYear = selectedMonth.Year,
+            SelectedMonth = selectedMonth.Month
+        };
+        var viewModel = new BucketPageViewModel(serviceManager, monthSelectorViewModel);
+        await viewModel.LoadDataAsync();
+
+        var bucketGroup = viewModel.BucketGroups.First(i => i.BucketGroupId == testBucketGroup.Id);
+        Assert.Equal(expectedBucketVisible, bucketGroup.Buckets.Any(i => i.Name == "Installment Bucket"));
+    }
+
+    [Fact]
+    public async Task LoadDataAsync_KeepExpiredInstallmentVisibleWhileBalanceIsNotZero()
+    {
+        var serviceManager = new MockServiceManager(new MockDatabase());
+
+        var testBucketGroup = new BucketGroup { Name = "Bucket Group", Position = 1 };
+        serviceManager.BucketGroupService.Create(testBucketGroup);
+
+        var installmentBucket = new Bucket
+        {
+            BucketGroupId = testBucketGroup.Id,
+            Name = "Installment Bucket With Remaining Balance",
+            ValidFrom = new DateOnly(2026, 1, 1),
+            CurrentVersion = new BucketVersion
+            {
+                Version = 1,
+                BucketType = 5,
+                BucketTypeXParam = 10,
+                BucketTypeYParam = 500,
+                BucketTypeZParam = new DateOnly(2026, 3, 1),
+                ValidFrom = new DateOnly(2026, 1, 1)
+            }
+        };
+        serviceManager.BucketService.Create(installmentBucket);
+        serviceManager.BucketMovementService.Create(new BucketMovement
+        {
+            BucketId = installmentBucket.Id,
+            MovementDate = new DateOnly(2026, 3, 1),
+            Amount = 50
+        });
+
+        var monthSelectorViewModel = new YearMonthSelectorViewModel(serviceManager)
+        {
+            SelectedYear = 2027,
+            SelectedMonth = 1
+        };
+        var viewModel = new BucketPageViewModel(serviceManager, monthSelectorViewModel);
+        await viewModel.LoadDataAsync();
+
+        var bucketGroup = viewModel.BucketGroups.First(i => i.BucketGroupId == testBucketGroup.Id);
+        Assert.Contains(bucketGroup.Buckets, i => i.Name == "Installment Bucket With Remaining Balance");
+    }
+
+    [Fact]
+    public void ProposeBucket_DoesNotAssignExpiredInstallmentBucket()
+    {
+        var serviceManager = new MockServiceManager(new MockDatabase());
+
+        var testAccount = new Account { IsActive = 1, Name = "Account" };
+        var testBucketGroup = new BucketGroup { Name = "Bucket Group", Position = 1 };
+        serviceManager.AccountService.Create(testAccount);
+        serviceManager.BucketGroupService.Create(testBucketGroup);
+
+        var installmentBucket = new Bucket
+        {
+            BucketGroupId = testBucketGroup.Id,
+            Name = "Expired Installment Bucket",
+            ValidFrom = new DateOnly(2026, 1, 1),
+            CurrentVersion = new BucketVersion
+            {
+                Version = 1,
+                BucketType = 5,
+                BucketTypeXParam = 10,
+                BucketTypeYParam = 500,
+                BucketTypeZParam = new DateOnly(2026, 3, 1),
+                ValidFrom = new DateOnly(2026, 1, 1)
+            }
+        };
+        serviceManager.BucketService.Create(installmentBucket);
+
+        var bucketRuleSet = new BucketRuleSet
+        {
+            Name = "Expired installment rule",
+            Priority = 1,
+            TargetBucketId = installmentBucket.Id,
+            TargetBucket = installmentBucket,
+            MappingRules = new List<MappingRule>
+            {
+                new()
+                {
+                    ComparisonField = 2,
+                    ComparisonType = 1,
+                    ComparisonValue = "shop"
+                }
+            }
+        };
+        serviceManager.BucketRuleSetService.Create(bucketRuleSet);
+
+        var transactionViewModel = TransactionViewModel.CreateEmpty(serviceManager);
+        transactionViewModel.TransactionDate = new DateOnly(2027, 1, 5);
+        transactionViewModel.Payee = "shop";
+        transactionViewModel.Amount = -50;
+
+        transactionViewModel.ProposeBucket();
+
+        Assert.Single(transactionViewModel.Buckets);
+        Assert.Equal(Guid.Empty, transactionViewModel.Buckets.Single().SelectedBucketId);
+    }
+
     private async Task<BucketViewModel> ExecuteBucketCreationAndTransactionMovementsAsync(
         Bucket testBucket,
         IEnumerable<BankTransaction> testTransactions,
@@ -945,7 +1193,7 @@ public class BucketPageViewModelTest
         DateOnly testMonth)
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-        
+
         var testAccount = new Account {IsActive = 1, Name = "Account"};
         var testBucketGroup = new BucketGroup {Name = "Bucket Group", Position = 1};
 
@@ -953,7 +1201,7 @@ public class BucketPageViewModelTest
         serviceManager.BucketGroupService.Create(testBucketGroup);
 
         testBucket.BucketGroupId = testBucketGroup.Id;
-        
+
         serviceManager.BucketService.Create(testBucket);
 
         foreach (var testTransaction in testTransactions)
@@ -967,13 +1215,13 @@ public class BucketPageViewModelTest
                 Amount = testTransaction.Amount
             });
         }
-        
+
         foreach (var testBucketMovement in testBucketMovements)
         {
             testBucketMovement.BucketId = testBucket.Id;
             serviceManager.BucketMovementService.Create(testBucketMovement);
         }
-        
+
         var monthSelectorViewModel = new YearMonthSelectorViewModel(serviceManager)
         {
             SelectedYear = testMonth.Year,
@@ -1005,13 +1253,13 @@ public class BucketPageViewModelTest
         IEnumerable<Tuple<Bucket, BucketVersion>> testBuckets)
     {
         var serviceManager = new MockServiceManager(new MockDatabase());
-        
+
         var testAccount = new Account {IsActive = 1, Name = "Account"};
         var testBucketGroup = new BucketGroup {Name = "Bucket Group", Position = 1};
 
         serviceManager.AccountService.Create(testAccount);
         serviceManager.BucketGroupService.Create(testBucketGroup);
-        
+
         foreach (var (bucket, bucketVersion) in testBuckets)
         {
             bucket.BucketGroupId = testBucketGroup.Id;

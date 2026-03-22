@@ -54,7 +54,7 @@
                 <MudNumericField T="int"
                                  @bind-Value="DataContext.BucketVersion.BucketTypeIntParameter"
                                  Disabled="@(!_isNumberOfMonthsEnabled)"
-                                 Label="Number of months:"/>
+                                 Label="@GetIntParameterLabel()"/>
             </MudItem>
 
             <!-- Amount -->
@@ -64,7 +64,7 @@
                                  @bind-Value="DataContext.BucketVersion.BucketTypeDecimalParameter"
                                  Disabled="@(!_isAmountEnabled)"
                                  Format="N2"
-                                 Label="Amount:"/>
+                                 Label="@GetAmountLabel()"/>
             </MudItem>
 
             <!-- (First) Target Date -->
@@ -73,11 +73,16 @@
                 <MudDatePicker DateChanged="@(time => TransactionDateChanged(time))"
                                Date="@(DataContext.BucketVersion.BucketTypeDateParameter.ToDateTime(TimeOnly.MinValue))"
                                Disabled="@(!_isTargetDateEnabled)"
-                               Label="(First) Target Date:"/>
+                               Label="@GetDateLabel()"/>
                 @if (_isTargetDateEnabled)
                 {
-                    <MudText Typo="Typo.body2">Next applying
-                        date: @DataContext.BucketVersion.BucketTypeNextDateParameter.ToShortDateString()</MudText>
+                    <MudText Typo="Typo.body2">@GetDateHint()</MudText>
+                }
+                @if (DataContext.BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.Installment &&
+                     DataContext.BucketVersion.BucketTypeDecimalParameter > 0 &&
+                     DataContext.BucketVersion.BucketTypeIntParameter > 0)
+                {
+                    <MudText Typo="Typo.body2">Monthly installment: @GetInstallmentAmount().ToString("N2")</MudText>
                 }
             </MudItem>
 
@@ -258,6 +263,13 @@
                 if (DataContext.BucketVersion.BucketTypeDateParameter == DateOnly.MinValue)
                     DataContext.BucketVersion.BucketTypeDateParameter = DateOnly.FromDateTime(DateTime.Now);
                 break;
+            case BucketVersionViewModel.BucketType.Installment:
+                _isNumberOfMonthsEnabled = true;
+                _isAmountEnabled = true;
+                _isTargetDateEnabled = true;
+                if (DataContext.BucketVersion.BucketTypeDateParameter == DateOnly.MinValue)
+                    DataContext.BucketVersion.BucketTypeDateParameter = DateOnly.FromDateTime(DateTime.Now);
+                break;
             default:
                 _isNumberOfMonthsEnabled = true;
                 _isAmountEnabled = true;
@@ -266,5 +278,57 @@
                     DataContext.BucketVersion.BucketTypeDateParameter = DateOnly.FromDateTime(DateTime.Now);
                 break;
         }
+    }
+
+    string GetIntParameterLabel()
+    {
+        return DataContext.BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.Installment
+            ? "Number of installments:"
+            : "Number of months:";
+    }
+
+    string GetAmountLabel()
+    {
+        return DataContext.BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.Installment
+            ? "Total amount:"
+            : "Amount:";
+    }
+
+    string GetDateLabel()
+    {
+        return DataContext.BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.Installment
+            ? "First installment month:"
+            : "(First) Target Date:";
+    }
+
+    string GetDateHint()
+    {
+        if (DataContext.BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.Installment)
+        {
+            return $"Visible until: {GetInstallmentEndDate().ToShortDateString()}";
+        }
+
+        return $"Next applying date: {DataContext.BucketVersion.BucketTypeNextDateParameter.ToShortDateString()}";
+    }
+
+    decimal GetInstallmentAmount()
+    {
+        if (DataContext.BucketVersion.BucketTypeIntParameter <= 0) return 0;
+
+        return Math.Round(
+            DataContext.BucketVersion.BucketTypeDecimalParameter / DataContext.BucketVersion.BucketTypeIntParameter,
+            2,
+            MidpointRounding.AwayFromZero);
+    }
+
+    DateOnly GetInstallmentEndDate()
+    {
+        var firstInstallmentMonth = DataContext.BucketVersion.BucketTypeDateParameter == DateOnly.MinValue
+            ? DateOnly.FromDateTime(DateTime.Now)
+            : DataContext.BucketVersion.BucketTypeDateParameter;
+        var numberOfInstallments = Math.Max(DataContext.BucketVersion.BucketTypeIntParameter, 1);
+
+        return new DateOnly(firstInstallmentMonth.Year, firstInstallmentMonth.Month, 1)
+            .AddMonths(numberOfInstallments - 1);
     }
 }

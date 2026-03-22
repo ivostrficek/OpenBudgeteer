@@ -7,6 +7,8 @@ namespace OpenBudgeteer.Core.Data.Services.Generic;
 
 public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
 {
+    private const int InstallmentBucketType = 5;
+
     private readonly IBucketRepository _bucketRepository;
     private readonly IBucketVersionRepository _bucketVersionRepository;
     private readonly IBudgetedTransactionRepository _budgetedTransactionRepository;
@@ -14,10 +16,10 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
     private readonly IBucketRuleSetRepository _bucketRuleSetRepository;
 
     public GenericBucketService(
-        IBucketRepository bucketRepository, 
-        IBucketVersionRepository bucketVersionRepository, 
-        IBudgetedTransactionRepository budgetedTransactionRepository, 
-        IBucketMovementRepository bucketMovementRepository, 
+        IBucketRepository bucketRepository,
+        IBucketVersionRepository bucketVersionRepository,
+        IBudgetedTransactionRepository budgetedTransactionRepository,
+        IBucketMovementRepository bucketMovementRepository,
         IBucketRuleSetRepository bucketRuleSetRepository) : base(bucketRepository)
     {
         _bucketRepository = bucketRepository;
@@ -33,8 +35,24 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
         if (result is null) throw new EntityNotFoundException("Unable to find Bucket with the given id.");
         result.CurrentVersion = GetLatestVersion(id, DateOnly.FromDateTime(DateTime.Today));
         result.BucketVersions = result.BucketVersions!.OrderByDescending(i => i.Version).ToList();
-            
+
         return result;
+    }
+
+    public bool IsActive(Guid bucketId, DateOnly yearMonth)
+    {
+        var normalizedMonth = new DateOnly(yearMonth.Year, yearMonth.Month, 1);
+        var bucket = _bucketRepository.ByIdWithVersions(bucketId);
+        if (bucket is null) throw new EntityNotFoundException("Unable to find Bucket with the given id.");
+
+        if (bucket.ValidFrom > normalizedMonth) return false;
+        if (bucket.IsInactive && bucket.IsInactiveFrom <= normalizedMonth) return false;
+
+        var currentVersion = bucket.BucketVersions?
+            .OrderByDescending(i => i.ValidFrom)
+            .FirstOrDefault(i => i.ValidFrom <= normalizedMonth);
+
+        return currentVersion is not null && IsBucketVersionActiveInMonth(bucketId, currentVersion, normalizedMonth);
     }
 
     public override IEnumerable<Bucket> GetAll()
@@ -44,12 +62,12 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
             .OrderBy(i => i.Name)
             .ToList();
     }
-    
+
     public IEnumerable<Bucket> GetAllWithoutSystemBuckets()
     {
         return _bucketRepository
             .All()
-            .Where(i => 
+            .Where(i =>
                 i.Id != Guid.Parse("00000000-0000-0000-0000-000000000001") &&
                 i.Id != Guid.Parse("00000000-0000-0000-0000-000000000002"))
             .OrderBy(i => i.Name)
@@ -60,7 +78,7 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
     {
         return _bucketRepository
             .All()
-            .Where(i => 
+            .Where(i =>
                 i.Id == Guid.Parse("00000000-0000-0000-0000-000000000001") ||
                 i.Id == Guid.Parse("00000000-0000-0000-0000-000000000002"))
             .ToList();
@@ -68,28 +86,35 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
 
     public IEnumerable<Bucket> GetActiveBuckets(DateOnly validFrom)
     {
+        var normalizedMonth = new DateOnly(validFrom.Year, validFrom.Month, 1);
         var result = _bucketRepository
             .AllWithVersions()
-            .Where(i => 
+            .Where(i =>
                 // Only valid Buckets of current month
-                i.ValidFrom <= validFrom &&
+                i.ValidFrom <= normalizedMonth &&
                 // Only active Buckets
                 (i.IsInactive == false ||
                  // Alternative: Bucket is inactive as of today, but was valid in current selected month
-                 (i.IsInactive && i.IsInactiveFrom > validFrom)))
+                 (i.IsInactive && i.IsInactiveFrom > normalizedMonth)))
             .OrderBy(i => i.Name)
             .ToList();
+
+        var activeBuckets = new List<Bucket>();
         foreach (var bucket in result)
         {
-            bucket.CurrentVersion = bucket.BucketVersions!
+            var currentVersion = bucket.BucketVersions!
                 .OrderByDescending(i => i.ValidFrom)
-                .ToList()
-                .First(i => i.ValidFrom <= validFrom);
+                .FirstOrDefault(i => i.ValidFrom <= normalizedMonth);
+
+            if (currentVersion is null || !IsBucketVersionActiveInMonth(bucket.Id, currentVersion, normalizedMonth)) continue;
+
+            bucket.CurrentVersion = currentVersion;
+            activeBuckets.Add(bucket);
         }
 
-        return result;
+        return activeBuckets;
     }
-    
+
     public BucketVersion GetLatestVersion(Guid bucketId, DateOnly yearMonth)
     {
         var result = _bucketVersionRepository
@@ -106,7 +131,7 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
     {
         var bucketWithTransactions = _bucketRepository.ByIdWithTransactions(bucketId) ?? throw new EntityNotFoundException("Unable to find Bucket with the given id.");
         var bucketWithMovements = _bucketRepository.ByIdWithMovements(bucketId) ?? throw new EntityNotFoundException("Unable to find Bucket with the given id.");
-        
+
         decimal input = 0, output = 0;
 
         // Calculate Balance
@@ -120,14 +145,14 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
             .ToList()
             .Sum(i => i.Amount);
 
-    
+
         // Calculate In & Out
         var bucketTransactionsCurrentMonth = bucketWithTransactions.BudgetedTransactions!
-            .Where(i => 
+            .Where(i =>
                 i.Transaction.TransactionDate.Year == yearMonth.Year &&
                 i.Transaction.TransactionDate.Month == yearMonth.Month)
             .ToList();
-        
+
         foreach (var bucketTransaction in bucketTransactionsCurrentMonth)
         {
             if (bucketTransaction.Amount < 0)
@@ -137,7 +162,7 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
         }
 
         var bucketMovementsCurrentMonth = bucketWithMovements.BucketMovements!
-            .Where(i => 
+            .Where(i =>
                 i.MovementDate.Year == yearMonth.Year &&
                 i.MovementDate.Month == yearMonth.Month)
             .ToList();
@@ -157,7 +182,7 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
     {
         var bucketWithTransactions = _bucketRepository.ByIdWithTransactions(bucketId) ?? throw new EntityNotFoundException("Unable to find Bucket with the given id.");
         var bucketWithMovements = _bucketRepository.ByIdWithMovements(bucketId) ?? throw new EntityNotFoundException("Unable to find Bucket with the given id.");
-            
+
         var result = bucketWithTransactions.BudgetedTransactions!
             .Where(i => i.Transaction.TransactionDate < yearMonth.AddMonths(1))
             .ToList()
@@ -175,15 +200,15 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
     {
         var bucketWithTransactions = _bucketRepository.ByIdWithTransactions(bucketId) ?? throw new EntityNotFoundException("Unable to find Bucket with the given id.");
         var bucketWithMovements = _bucketRepository.ByIdWithMovements(bucketId) ?? throw new EntityNotFoundException("Unable to find Bucket with the given id.");
-            
+
         decimal input = 0, output = 0;
-        
+
         var bucketTransactionsCurrentMonth = bucketWithTransactions.BudgetedTransactions!
-            .Where(i => 
+            .Where(i =>
                 i.Transaction.TransactionDate.Year == yearMonth.Year &&
                 i.Transaction.TransactionDate.Month == yearMonth.Month)
             .ToList();
-            
+
         foreach (var bucketTransaction in bucketTransactionsCurrentMonth)
         {
             if (bucketTransaction.Amount < 0)
@@ -193,7 +218,7 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
         }
 
         var bucketMovementsCurrentMonth = bucketWithMovements.BucketMovements!
-            .Where(i => 
+            .Where(i =>
                 i.MovementDate.Year == yearMonth.Year &&
                 i.MovementDate.Month == yearMonth.Month)
             .ToList();
@@ -216,7 +241,7 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
         entity.CurrentVersion.Version = 1;
         entity.BucketVersions = new List<BucketVersion>();
         entity.BucketVersions.Add(entity.CurrentVersion);
-            
+
         _bucketRepository.Create(entity);
         return entity;
     }
@@ -266,7 +291,7 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
     public void Close(Guid id, DateOnly yearMonth)
     {
         if (GetBalance(id, yearMonth) != 0) throw new EntityUpdateException("Balance must be 0 to close a Bucket.");
-            
+
         if (_budgetedTransactionRepository.All().Any(i => i.BucketId == id) ||
             _bucketMovementRepository.All().Any(i => i.BucketId == id))
         {
@@ -292,10 +317,10 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
         {
             throw new EntityUpdateException("Cannot delete a Bucket with assigned Transactions or Bucket Movements.");
         }
-            
+
         // Delete Bucket
         _bucketRepository.Delete(id);
-                            
+
         // Delete all BucketRuleSet which refer to this Bucket
         var bucketRuleSetIds = _bucketRuleSetRepository
             .All()
@@ -317,5 +342,22 @@ public class GenericBucketService : GenericBaseService<Bucket>, IBucketService
         var result = _bucketMovementRepository.Create(newBucketMovement);
         if (result == 0) throw new EntityUpdateException("Unable to create Bucket Movement in database.");
         return newBucketMovement;
+    }
+
+    private bool IsBucketVersionActiveInMonth(Guid bucketId, BucketVersion bucketVersion, DateOnly yearMonth)
+    {
+        if (bucketVersion.BucketType != InstallmentBucketType) return true;
+        if (bucketVersion.BucketTypeXParam <= 0) return false;
+
+        var firstInstallmentMonth = new DateOnly(
+            bucketVersion.BucketTypeZParam.Year,
+            bucketVersion.BucketTypeZParam.Month,
+            1);
+        var lastInstallmentMonth = firstInstallmentMonth.AddMonths(bucketVersion.BucketTypeXParam - 1);
+
+        if (yearMonth < firstInstallmentMonth) return false;
+        if (yearMonth <= lastInstallmentMonth) return true;
+
+        return GetBalance(bucketId, yearMonth) != 0;
     }
 }

@@ -23,13 +23,13 @@ public class BucketListingViewModel : ViewModelBase
         get => _bucketGroups;
         protected set => Set(ref _bucketGroups, value);
     }
-    
+
     /// <summary>
     /// Collection of all Buckets
     /// </summary>
     public ObservableCollection<BucketViewModel> LoadedBuckets
     {
-        get 
+        get
         {
             var result = new ObservableCollection<BucketViewModel>();
             foreach (var buckets in BucketGroups.Select(i => i.Buckets))
@@ -44,7 +44,7 @@ public class BucketListingViewModel : ViewModelBase
     }
 
     protected readonly YearMonthSelectorViewModel YearMonthViewModel;
-    
+
     protected bool DefaultCollapseState; // Keep Collapse State e.g. after YearMonth change of ViewModel reload
 
     /// <summary>
@@ -53,14 +53,14 @@ public class BucketListingViewModel : ViewModelBase
     /// <param name="serviceManager">Reference to API based services</param>
     /// <param name="yearMonthViewModel">ViewModel instance to handle selection of a year and month</param>
     public BucketListingViewModel(
-        IServiceManager serviceManager, 
-        YearMonthSelectorViewModel? yearMonthViewModel) 
+        IServiceManager serviceManager,
+        YearMonthSelectorViewModel? yearMonthViewModel)
         : base(serviceManager, serviceManager.CreateLogger(typeof(BucketListingViewModel)))
     {
         _bucketGroups = new ObservableCollection<BucketGroupViewModel>();
         YearMonthViewModel = yearMonthViewModel ?? new YearMonthSelectorViewModel(serviceManager);
     }
-    
+
     /// <summary>
     /// Initialize ViewModel and load data from database.
     /// Use Case: Buckets will be displayed for modification purposes.
@@ -115,8 +115,8 @@ public class BucketListingViewModel : ViewModelBase
         try
         {
             BucketGroups.Clear();
-            var bucketGroups = includeDefaults 
-                ? ServiceManager.BucketGroupService.GetAllFull().ToList() 
+            var bucketGroups = includeDefaults
+                ? ServiceManager.BucketGroupService.GetAllFull().ToList()
                 : ServiceManager.BucketGroupService.GetAll().ToList();
 
             foreach (var bucketGroup in bucketGroups)
@@ -125,12 +125,11 @@ public class BucketListingViewModel : ViewModelBase
                 newBucketGroup.IsCollapsed = DefaultCollapseState;
 
                 var bucketItemTasks = new List<Task<BucketViewModel>>();
-                
+
                 foreach (var bucket in bucketGroup.Buckets!.OrderBy(i => i.Name))
                 {
+                    if (!ServiceManager.BucketService.IsActive(bucket.Id, YearMonthViewModel.CurrentMonth)) continue;
                     if (excludeInactive && bucket.IsInactive) continue; // Skip as inactive Buckets should be excluded
-                    if (bucket.ValidFrom > YearMonthViewModel.CurrentMonth) continue; // Bucket not yet active for selected month
-                    if (bucket.IsInactive && bucket.IsInactiveFrom <= YearMonthViewModel.CurrentMonth) continue; // Bucket no longer active for selected month
                     if (forReporting && bucket.IsHiddenFromSummaries) continue; // Data planned to be used for reporting but Bucket is marked to be hidden for such cases
                     var newBucketItemTask = includeDefaults
                         ? BucketViewModel.CreateForListingAsync(ServiceManager, bucket, YearMonthViewModel.CurrentMonth) // Including defaults, hence no modifications expected
