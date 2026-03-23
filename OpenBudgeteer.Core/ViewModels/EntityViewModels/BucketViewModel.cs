@@ -16,12 +16,12 @@ namespace OpenBudgeteer.Core.ViewModels.EntityViewModels;
 public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketViewModel>, IComparable<BucketViewModel>
 {
     #region Properties & Fields
-    
+
     /// <summary>
     /// Database Id of the Bucket
     /// </summary>
     public readonly Guid BucketId;
-    
+
     private string _name;
     /// <summary>
     /// Name of the Bucket
@@ -31,27 +31,27 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         get => _name;
         set => Set(ref _name, value);
     }
-    
+
     private BucketVersionViewModel _bucketVersion;
     /// <summary>
     /// Current Version of the Bucket
     /// </summary>
-    public BucketVersionViewModel BucketVersion 
-    { 
+    public BucketVersionViewModel BucketVersion
+    {
         get => _bucketVersion;
         set => Set(ref _bucketVersion, value);
     }
-    
+
     private BucketGroup? _selectedBucketGroup;
     /// <summary>
     /// <see cref="BucketGroup"/> to which this Bucket is assigned to
     /// </summary>
     public BucketGroup? SelectedBucketGroup
     {
-        get => _selectedBucketGroup; 
+        get => _selectedBucketGroup;
         set => Set(ref _selectedBucketGroup, value);
     }
-    
+
     private BucketGroupViewModel? _bucketGroupViewModel;
     /// <summary>
     /// <see cref="EntityViewModels.BucketGroupViewModel"/> to which this Bucket is assigned to
@@ -61,66 +61,66 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     /// </remarks>
     public BucketGroupViewModel? BucketGroupViewModel
     {
-        get => _bucketGroupViewModel; 
+        get => _bucketGroupViewModel;
         set => Set(ref _bucketGroupViewModel, value);
     }
-    
+
     private string _colorCode;
     /// <summary>
     /// Name of the color based from <see cref="Color"/> for the Bucket Background
     /// </summary>
-    public string ColorCode 
-    { 
+    public string ColorCode
+    {
         get => _colorCode;
         set => Set(ref _colorCode, value);
     }
-    
+
     /// <summary>
     /// Background <see cref="Color"/> of the Bucket
     /// </summary>
     public Color Color => string.IsNullOrEmpty(ColorCode) ? Color.LightGray : Color.FromName(ColorCode);
-    
+
     private string _textColorCode;
     /// <summary>
     /// Name of the text color based from <see cref="Color"/>
     /// </summary>
-    public string TextColorCode 
-    { 
+    public string TextColorCode
+    {
         get => _textColorCode;
         set => Set(ref _textColorCode, value);
     }
-    
+
     /// <summary>
     /// Text <see cref="Color"/> of the Bucket
     /// </summary>
     public Color TextColor => string.IsNullOrEmpty(TextColorCode) ? Color.Black : Color.FromName(TextColorCode);
-    
+
     private DateOnly _validFrom;
     /// <summary>
     /// Date from which this Bucket is valid
     /// </summary>
-    public DateOnly ValidFrom 
-    { 
+    public DateOnly ValidFrom
+    {
         get => _validFrom;
         set => Set(ref _validFrom, value);
     }
-    
+
     private bool _isInactive;
     /// <summary>
     /// Identifier if this Bucket is still active or not
     /// </summary>
-    public bool IsInactive 
-    { 
+    public bool IsInactive
+    {
         get => _isInactive;
         set => Set(ref _isInactive, value);
     }
-    
+
     private DateOnly _isInactiveFrom;
     /// <summary>
     /// Date from which this Bucket started to be in status inactive
     /// </summary>
-    public DateOnly IsInactiveFrom 
-    { 
+    public DateOnly IsInactiveFrom
+    {
         get => _isInactiveFrom;
         set => Set(ref _isInactiveFrom, value);
     }
@@ -214,7 +214,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         get => _isHovered;
         set => Set(ref _isHovered, value);
     }
-    
+
     private bool _isHiddenFromSummaries;
     /// <summary>
     /// Whether the transaction in this bucket should be hidden from summaries/statistics
@@ -236,9 +236,9 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     public readonly ObservableCollection<BucketGroup>? AvailableBucketGroups;
 
     private readonly DateOnly _currentYearMonth;
-    
+
     #endregion
-    
+
     #region Constructors
 
     /// <summary>
@@ -248,13 +248,13 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     /// <param name="serviceManager">Reference to API based services</param>
     /// <param name="bucket">Bucket instance</param>
     /// <param name="yearMonth">Current month, required for calculating various values</param>
-    protected BucketViewModel(IServiceManager serviceManager, Bucket? bucket, DateOnly yearMonth) 
+    protected BucketViewModel(IServiceManager serviceManager, Bucket? bucket, DateOnly yearMonth)
         : base(serviceManager, serviceManager.CreateLogger(typeof(BucketViewModel)))
     {
         _details = string.Empty;
         _currentYearMonth = new DateOnly(yearMonth.Year, yearMonth.Month, 1);
-        
-        if (bucket is null || 
+
+        if (bucket is null ||
            (bucket.Id == Guid.Empty && bucket.Name == "No Selection"))
         {
             BucketId = Guid.Empty;
@@ -281,14 +281,14 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
             _isInactive = bucket.IsInactive;
             _isInactiveFrom = bucket.IsInactiveFrom;
             _isHiddenFromSummaries = bucket.IsHiddenFromSummaries;
-            
+
             _bucketVersion = BucketVersionViewModel.CreateFromBucket(serviceManager, bucket, _currentYearMonth);
             _bucketVersion.BucketTypeDateParameterChanged += CalculateBucketVersionNextApplyingDate;
             CalculateBucketVersionNextApplyingDate(this, EventArgs.Empty); // Run it once for initial calculation
             // Run calculations, excluding system default Buckets
             if (bucket.BucketGroupId != Guid.Parse("00000000-0000-0000-0000-000000000001"))
             {
-                CalculateValues();    
+                CalculateValues();
             }
         }
     }
@@ -303,9 +303,9 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     /// <param name="yearMonth">Current month, required for calculating various values</param>
     protected BucketViewModel(
         IServiceManager serviceManager,
-        IEnumerable<BucketGroup> availableBucketGroups, 
-        Bucket? bucket, 
-        DateOnly yearMonth) 
+        IEnumerable<BucketGroup> availableBucketGroups,
+        Bucket? bucket,
+        DateOnly yearMonth)
         : this(serviceManager, bucket, yearMonth)
     {
         // Collect Available Bucket Groups
@@ -314,7 +314,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         {
             AvailableBucketGroups.Add(item);
         }
-        
+
         // Get known Colors
         AvailableColors = new ObservableCollection<Color>();
         var colorType = typeof(Color);
@@ -341,7 +341,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         _validFrom = viewModel.ValidFrom;
         _isInactive = viewModel.IsInactive;
         _isInactiveFrom = viewModel.IsInactiveFrom;
-        
+
         _balance = viewModel.Balance;
         _inOut = viewModel.InOut;
         _want = Want;
@@ -384,13 +384,13 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     /// <returns>New ViewModel instance</returns>
     public static async Task<BucketViewModel> CreateForModificationAsync(
         IServiceManager serviceManager,
-        IEnumerable<BucketGroup> availableBucketGroups, 
-        Bucket bucket, 
+        IEnumerable<BucketGroup> availableBucketGroups,
+        Bucket bucket,
         DateOnly yearMonth)
     {
         return await Task.Run(() => new BucketViewModel(serviceManager, availableBucketGroups, bucket, yearMonth));
     }
-    
+
     /// <summary>
     /// Initialize ViewModel for creating a new <see cref="Bucket"/>
     /// </summary>
@@ -409,7 +409,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
             SelectedBucketGroup = availableBucketGroups.First(i => i.Id == bucketGroupId)
         };
     }
-    
+
     /// <summary>
     /// Initialize ViewModel for displaying the <see cref="Bucket"/>. Not to be used for any modification purposes
     /// </summary>
@@ -419,7 +419,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     /// <returns>New ViewModel instance</returns>
     public static BucketViewModel CreateForListing(
         IServiceManager serviceManager,
-        Bucket bucket, 
+        Bucket bucket,
         DateOnly? yearMonth = null)
     {
         return new BucketViewModel(serviceManager, bucket, yearMonth ?? DateOnly.FromDateTime(DateTime.Now));
@@ -434,12 +434,12 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     /// <returns>New ViewModel instance</returns>
     public static async Task<BucketViewModel> CreateForListingAsync(
         IServiceManager serviceManager,
-        Bucket bucket, 
+        Bucket bucket,
         DateOnly yearMonth)
     {
         return await Task.Run(() => CreateForListing(serviceManager, bucket, yearMonth));
     }
-    
+
     /// <summary>
     /// Initialize ViewModel with a "No Selection" <see cref="Bucket"/>
     /// </summary>
@@ -465,9 +465,9 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     }
 
     #endregion
-    
+
     #region Modification Handler
-    
+
     /// <summary>
     /// Identifies latest <see cref="BucketVersion"/> based on <see cref="_currentYearMonth"/> and calculates all figures
     /// </summary>
@@ -478,7 +478,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         Activity = 0;
         Want = 0;
         InOut = 0;
-        
+
         /*#region Balance
 
         // Get all Transactions for this Bucket until passed yearMonth
@@ -493,7 +493,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         Activity = inOut.Item2;
 
         #endregion*/
-        
+
         #region Balance, In & Out
 
         if (BucketId != Guid.Empty)
@@ -503,7 +503,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
             In = figures.Input;
             Activity = figures.Output;
         }
-        
+
         #endregion
 
         #region Want
@@ -529,6 +529,11 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
                 case BucketVersionViewModel.BucketType.SaveXUntilYDate:
                     Want = CalculateWant(BucketVersion.BucketTypeDateParameter);
                     break;
+                case BucketVersionViewModel.BucketType.Installment:
+                    var scheduledInstallment = GetInstallmentAmountForMonth(_currentYearMonth);
+                    var newInstallmentWant = scheduledInstallment - In;
+                    Want = newInstallmentWant < 0 ? 0 : newInstallmentWant;
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException();
             }
@@ -548,14 +553,14 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
 
         #region Details
 
-        if (BucketVersion.BucketTypeParameter is 
-            BucketVersionViewModel.BucketType.ExpenseEveryXMonths or 
+        if (BucketVersion.BucketTypeParameter is
+            BucketVersionViewModel.BucketType.ExpenseEveryXMonths or
             BucketVersionViewModel.BucketType.SaveXUntilYDate)
         {
             var targetDate = BucketVersion.BucketTypeDateParameter;
-            // Calculate new target date for BucketType 3 (Expense every X Months) 
+            // Calculate new target date for BucketType 3 (Expense every X Months)
             // if the selected yearMonth is already in the future
-            if (BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.ExpenseEveryXMonths && 
+            if (BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.ExpenseEveryXMonths &&
                 BucketVersion.BucketTypeDateParameter < _currentYearMonth)
             {
                 do
@@ -563,9 +568,9 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
                     targetDate = targetDate.AddMonths(BucketVersion.BucketTypeIntParameter);
                 } while (targetDate < _currentYearMonth);
             }
-            
+
             // Special Progress handling in target month with available activity, otherwise usual calculation
-            if (_currentYearMonth.Month == targetDate.Month && 
+            if (_currentYearMonth.Month == targetDate.Month &&
                 _currentYearMonth.Year == targetDate.Year &&
                 Activity < 0)
             {
@@ -581,12 +586,29 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
             {
                 Progress = Convert.ToInt32((Balance / BucketVersion.BucketTypeDecimalParameter) * 100);
             }
-            
+
             // Some additional consistency checks and fixes
             if (Progress > 100) Progress = 100;
             if (Progress < 0) Progress = 0;
-            
+
             Details = $"{BucketVersion.BucketTypeDecimalParameter} until {targetDate:yyyy-MM}";
+            IsProgressbarVisible = true;
+        }
+        else if (BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.Installment)
+        {
+            var installmentEndMonth = GetInstallmentEndMonth();
+            var currentInstallmentNumber = GetInstallmentNumber(_currentYearMonth);
+
+            Progress = BucketVersion.BucketTypeIntParameter <= 0
+                ? 0
+                : Convert.ToInt32(Math.Round(
+                    (decimal)currentInstallmentNumber / BucketVersion.BucketTypeIntParameter * 100,
+                    MidpointRounding.AwayFromZero));
+
+            if (Progress > 100) Progress = 100;
+            if (Progress < 0) Progress = 0;
+
+            Details = $"{BucketVersion.BucketTypeDecimalParameter} in {BucketVersion.BucketTypeIntParameter} installments until {installmentEndMonth:yyyy-MM}";
             IsProgressbarVisible = true;
         }
         else
@@ -598,7 +620,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
 
         #endregion
     }
-    
+
     /// <summary>
     /// Converts the ViewModel back to the database object and returns it
     /// </summary>
@@ -641,7 +663,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         };
         return result;
     }
-    
+
     /// <summary>
     /// Creates or updates a record in the database based on ViewModel data
     /// </summary>
@@ -680,9 +702,9 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
             return new ViewModelOperationResult(false, "An unexpected error occurred. Please check the logs for more details.", true);
         }
     }
-    
+
     /// <summary>
-    /// Runs several validation rules to prevent unintended behavior 
+    /// Runs several validation rules to prevent unintended behavior
     /// </summary>
     /// <returns>Object which contains information and results of this method</returns>
     private ViewModelOperationResult ValidateData()
@@ -693,26 +715,33 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
             return new ViewModelOperationResult(false, "Target amount must be positive");
         }
 
-        // Check if target amount is 0 to prevent DivideByZeroException 
-        if ((BucketVersion.BucketTypeParameter is 
-                BucketVersionViewModel.BucketType.MonthlyExpense or 
-                BucketVersionViewModel.BucketType.ExpenseEveryXMonths or 
-                BucketVersionViewModel.BucketType.SaveXUntilYDate) && 
+        // Check if target amount is 0 to prevent DivideByZeroException
+        if ((BucketVersion.BucketTypeParameter is
+                BucketVersionViewModel.BucketType.MonthlyExpense or
+                BucketVersionViewModel.BucketType.ExpenseEveryXMonths or
+                BucketVersionViewModel.BucketType.SaveXUntilYDate or
+                BucketVersionViewModel.BucketType.Installment) &&
             BucketVersion.BucketTypeDecimalParameter <= 0)
         {
             return new ViewModelOperationResult(false, "Target amount must not be 0 for this Bucket Type.");
         }
-        
+
         // Check if number of months is not 0
-        if (BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.ExpenseEveryXMonths && 
+        if ((BucketVersion.BucketTypeParameter is BucketVersionViewModel.BucketType.ExpenseEveryXMonths or BucketVersionViewModel.BucketType.Installment) &&
             BucketVersion.BucketTypeIntParameter <= 0)
         {
             return new ViewModelOperationResult(false, "Number of months must be positive for this Bucket Type.");
         }
-        
+
+        if (BucketVersion.BucketTypeParameter == BucketVersionViewModel.BucketType.Installment &&
+            BucketVersion.BucketTypeDateParameter == DateOnly.MinValue)
+        {
+            return new ViewModelOperationResult(false, "First installment month must be defined for this Bucket Type.");
+        }
+
         return new ViewModelOperationResult(true);
     }
-    
+
     /// <summary>
     /// Updates a record in the database based on ViewModel data to set it as inactive. In case there
     /// are no <see cref="BankTransaction"/> nor <see cref="BucketMovement"/> assigned to it, it will be deleted
@@ -739,7 +768,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
             return new ViewModelOperationResult(false, "An unexpected error occurred. Please check the logs for more details.");
         }
     }
-    
+
     #endregion
 
     #region Misc
@@ -754,7 +783,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         try
         {
             var date = DateOnly.FromDateTime(DateTime.Today);
-            if (_currentYearMonth.Year != date.Year || _currentYearMonth.Month != date.Month) 
+            if (_currentYearMonth.Year != date.Year || _currentYearMonth.Month != date.Month)
             {
                 var day = (date > _currentYearMonth) ? DateTime.DaysInMonth(_currentYearMonth.Year, _currentYearMonth.Month) : 1;
                 date = new DateOnly(_currentYearMonth.Year, _currentYearMonth.Month, day);
@@ -796,13 +825,68 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
             case BucketVersionViewModel.BucketType.SaveXUntilYDate:
                 BucketVersion.BucketTypeNextDateParameter = BucketVersion.BucketTypeDateParameter;
                 break;
+            case BucketVersionViewModel.BucketType.Installment:
+                BucketVersion.BucketTypeNextDateParameter = GetInstallmentEndMonth();
+                break;
             case BucketVersionViewModel.BucketType.StandardBucket:
             default:
                 BucketVersion.BucketTypeNextDateParameter = DateOnly.MinValue;
                 break;
-        }       
+        }
     }
-    
+
+    private DateOnly GetInstallmentStartMonth()
+    {
+        var startMonth = BucketVersion.BucketTypeDateParameter == DateOnly.MinValue
+            ? _currentYearMonth
+            : BucketVersion.BucketTypeDateParameter;
+
+        return new DateOnly(startMonth.Year, startMonth.Month, 1);
+    }
+
+    private DateOnly GetInstallmentEndMonth()
+    {
+        var installmentCount = Math.Max(BucketVersion.BucketTypeIntParameter, 1);
+        return GetInstallmentStartMonth().AddMonths(installmentCount - 1);
+    }
+
+    private int GetInstallmentNumber(DateOnly yearMonth)
+    {
+        var installmentIndex = GetInstallmentIndex(yearMonth);
+        if (installmentIndex < 0) return 0;
+        if (BucketVersion.BucketTypeIntParameter <= 0) return 0;
+        if (installmentIndex >= BucketVersion.BucketTypeIntParameter) return BucketVersion.BucketTypeIntParameter;
+
+        return installmentIndex + 1;
+    }
+
+    private int GetInstallmentIndex(DateOnly yearMonth)
+    {
+        var currentMonth = new DateOnly(yearMonth.Year, yearMonth.Month, 1);
+        var startMonth = GetInstallmentStartMonth();
+        return ((currentMonth.Year - startMonth.Year) * 12) + currentMonth.Month - startMonth.Month;
+    }
+
+    private decimal GetInstallmentAmountForMonth(DateOnly yearMonth)
+    {
+        if (BucketVersion.BucketTypeIntParameter <= 0) return 0;
+
+        var installmentIndex = GetInstallmentIndex(yearMonth);
+        if (installmentIndex < 0 || installmentIndex >= BucketVersion.BucketTypeIntParameter) return 0;
+
+        var regularInstallmentAmount = Math.Round(
+            BucketVersion.BucketTypeDecimalParameter / BucketVersion.BucketTypeIntParameter,
+            2,
+            MidpointRounding.AwayFromZero);
+
+        if (installmentIndex < BucketVersion.BucketTypeIntParameter - 1) return regularInstallmentAmount;
+
+        return decimal.Round(
+            BucketVersion.BucketTypeDecimalParameter - (regularInstallmentAmount * (BucketVersion.BucketTypeIntParameter - 1)),
+            2,
+            MidpointRounding.AwayFromZero);
+    }
+
     #endregion
 
     #region IEquatable & IComparable Implementation
@@ -811,16 +895,16 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
     {
         if (other is null) return false;
         if (ReferenceEquals(this, other)) return true;
-        return 
-            BucketId.Equals(other.BucketId) && 
-            _name == other._name && 
-            _bucketVersion.Equals(other._bucketVersion) && 
+        return
+            BucketId.Equals(other.BucketId) &&
+            _name == other._name &&
+            _bucketVersion.Equals(other._bucketVersion) &&
             _selectedBucketGroup?.Id == other._selectedBucketGroup?.Id &&
-            _colorCode == other._colorCode && 
-            _textColorCode == other._textColorCode && 
-            _validFrom.Equals(other._validFrom) && 
-            _isInactive == other._isInactive && 
-            _isInactiveFrom.Equals(other._isInactiveFrom) && 
+            _colorCode == other._colorCode &&
+            _textColorCode == other._textColorCode &&
+            _validFrom.Equals(other._validFrom) &&
+            _isInactive == other._isInactive &&
+            _isInactiveFrom.Equals(other._isInactiveFrom) &&
             _balance == other._balance;
     }
 
@@ -847,7 +931,7 @@ public class BucketViewModel : BaseEntityViewModel<Bucket>, IEquatable<BucketVie
         hashCode.Add(_balance);
         return hashCode.ToHashCode();
     }
-    
+
     public int CompareTo(BucketViewModel? other)
     {
         return string.Compare(_name, other?.Name, StringComparison.Ordinal);

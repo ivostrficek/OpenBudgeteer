@@ -18,49 +18,51 @@ public class BucketVersionViewModel : BaseEntityViewModel<BucketVersion>, IEquat
         [StringValue("Expense every X Months")]
         ExpenseEveryXMonths = 3,
         [StringValue("Save X until Y date")]
-        SaveXUntilYDate = 4
+        SaveXUntilYDate = 4,
+        [StringValue("Installment")]
+        Installment = 5
     }
-    
+
     private Guid _bucketVersionId;
     /// <summary>
     /// Database Id of the <see cref="BucketVersion"/> assigned to this Bucket
     /// </summary>
-    public Guid BucketVersionId 
-    { 
+    public Guid BucketVersionId
+    {
         get => _bucketVersionId;
         set => Set(ref _bucketVersionId, value);
     }
-    
+
     private int _version;
     /// <summary>
     /// Version number of the <see cref="Bucket"/>
     /// </summary>
-    public int Version 
-    { 
+    public int Version
+    {
         get => _version;
         set => Set(ref _version, value);
     }
-    
+
     private Guid _bucketId;
     /// <summary>
     /// Database Id of the <see cref="Bucket"/> which this BucketVersion is assigned to
     /// </summary>
-    public Guid BucketId 
-    { 
+    public Guid BucketId
+    {
         get => _bucketId;
         set => Set(ref _bucketId, value);
     }
-    
+
     private DateOnly _validFrom;
     /// <summary>
     /// Date from which this BucketVersion applies
     /// </summary>
-    public DateOnly ValidFrom 
-    { 
+    public DateOnly ValidFrom
+    {
         get => _validFrom;
         set => Set(ref _validFrom, value);
     }
-    
+
     private BucketType _bucketTypeParameter;
     /// <summary>
     /// Type of the Bucket
@@ -116,14 +118,14 @@ public class BucketVersionViewModel : BaseEntityViewModel<BucketVersion>, IEquat
             }
         }
     }
-    
+
     private DateOnly _bucketTypeNextDateParameter;
     /// <summary>
     /// Date based parameter of the Bucket type (calculating to the next applying date)
     /// </summary>
     public DateOnly BucketTypeNextDateParameter
     {
-        get => _bucketTypeNextDateParameter; 
+        get => _bucketTypeNextDateParameter;
         set => Set(ref _bucketTypeNextDateParameter, value);
     }
 
@@ -149,15 +151,15 @@ public class BucketVersionViewModel : BaseEntityViewModel<BucketVersion>, IEquat
         get => _inModification;
         set => Set(ref _inModification, value);
     }
-    
+
     public bool HasModification { get; private set; }
-    
+
     /// <summary>
     /// EventHandler which will be invoked once <see cref="BucketTypeDateParameter"/> has been changed.
-    /// Can be used to trigger the calculation of <see cref="BucketTypeNextDateParameter"/> 
+    /// Can be used to trigger the calculation of <see cref="BucketTypeNextDateParameter"/>
     /// </summary>
-    public event EventHandler<EventArgs>? BucketTypeDateParameterChanged; 
-    
+    public event EventHandler<EventArgs>? BucketTypeDateParameterChanged;
+
     #endregion
 
     #region Constructors
@@ -167,7 +169,7 @@ public class BucketVersionViewModel : BaseEntityViewModel<BucketVersion>, IEquat
     /// </summary>
     /// <param name="serviceManager">Reference to API based services</param>
     /// <param name="bucketVersion">BucketVersion instance</param>
-    protected BucketVersionViewModel(IServiceManager serviceManager, BucketVersion? bucketVersion) 
+    protected BucketVersionViewModel(IServiceManager serviceManager, BucketVersion? bucketVersion)
         : base(serviceManager, serviceManager.CreateLogger(typeof(BucketVersionViewModel)))
     {
         if (bucketVersion is null)
@@ -227,7 +229,7 @@ public class BucketVersionViewModel : BaseEntityViewModel<BucketVersion>, IEquat
         var bucketVersion = serviceManager.BucketService.GetLatestVersion(bucket.Id, yearMonth);
         return new BucketVersionViewModel(serviceManager, bucketVersion);
     }
-    
+
     /// <summary>
     /// Initialize ViewModel used to create a new <see cref="BucketVersion"/> object
     /// </summary>
@@ -268,7 +270,7 @@ public class BucketVersionViewModel : BaseEntityViewModel<BucketVersion>, IEquat
             Notes = Notes
         };
     }
-    
+
     #endregion
 
     #region IEquatable & IComparable Implementation
@@ -277,16 +279,16 @@ public class BucketVersionViewModel : BaseEntityViewModel<BucketVersion>, IEquat
     {
         if (other is null) return false;
         if (ReferenceEquals(this, other)) return true;
-        return 
-            _bucketVersionId.Equals(other._bucketVersionId) && 
-            _version == other._version && 
-            _bucketId.Equals(other._bucketId) && 
-            _validFrom.Equals(other._validFrom) && 
-            _bucketTypeParameter == other._bucketTypeParameter && 
-            _bucketTypeIntParameter == other._bucketTypeIntParameter && 
-            _bucketTypeDecimalParameter == other._bucketTypeDecimalParameter && 
-            _bucketTypeDateParameter.Equals(other._bucketTypeDateParameter) && 
-            _bucketTypeNextDateParameter.Equals(other._bucketTypeNextDateParameter) && 
+        return
+            _bucketVersionId.Equals(other._bucketVersionId) &&
+            _version == other._version &&
+            _bucketId.Equals(other._bucketId) &&
+            _validFrom.Equals(other._validFrom) &&
+            _bucketTypeParameter == other._bucketTypeParameter &&
+            _bucketTypeIntParameter == other._bucketTypeIntParameter &&
+            _bucketTypeDecimalParameter == other._bucketTypeDecimalParameter &&
+            _bucketTypeDateParameter.Equals(other._bucketTypeDateParameter) &&
+            _bucketTypeNextDateParameter.Equals(other._bucketTypeNextDateParameter) &&
             _notes == other._notes;
     }
 
@@ -313,7 +315,7 @@ public class BucketVersionViewModel : BaseEntityViewModel<BucketVersion>, IEquat
         hashCode.Add(_notes);
         return hashCode.ToHashCode();
     }
-    
+
     public int CompareTo(BucketVersionViewModel? other)
     {
         return _version.CompareTo(other?.Version);

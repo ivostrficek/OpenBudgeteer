@@ -33,16 +33,16 @@ public abstract class ReportPageViewModel : ViewModelBase
         List<Tuple<string, decimal>> ActivityPerBucket,
         List<Tuple<string, List<Tuple<string, decimal>>>> RemainingBudgetPerBucket
         );
-    
+
     /// <summary>
     /// Basic constructor
     /// </summary>
     /// <param name="serviceManager">Reference to API based services</param>
-    protected ReportPageViewModel(IServiceManager serviceManager) 
+    protected ReportPageViewModel(IServiceManager serviceManager)
         : base(serviceManager, serviceManager.CreateLogger(typeof(ReportPageViewModel)))
     {
     }
-    
+
     /// <summary>
     /// Loads a set of balances per month from the database
     /// </summary>
@@ -118,7 +118,7 @@ public abstract class ReportPageViewModel : ViewModelBase
     /// Loads a set of income and expenses per year from the database
     /// </summary>
     /// <param name="years">Number of years that should be loaded</param>
-    /// <returns> 
+    /// <returns>
     /// Collection of <see cref="Tuple"/> containing
     /// Item1: <see cref="DateOnly"/> representing the year
     /// Item2: <see cref="decimal"/> representing the income
@@ -200,7 +200,7 @@ public abstract class ReportPageViewModel : ViewModelBase
 
             foreach (var bucket in ServiceManager.BucketService
                          .GetActiveBuckets(DateOnly.FromDateTime(DateTime.Today))
-                         .Where(i => 
+                         .Where(i =>
                              i.Id != Guid.Parse("00000000-0000-0000-0000-000000000001") &&
                              i.Id != Guid.Parse("00000000-0000-0000-0000-000000000002") &&
                              !i.IsHiddenFromSummaries))
@@ -209,14 +209,14 @@ public abstract class ReportPageViewModel : ViewModelBase
                 var latestVersion = bucket.BucketVersions!
                     .OrderByDescending(i => i.Version)
                     .First();
-                if (latestVersion.BucketType != 2) continue;
-                
+                if (latestVersion.BucketType is not 2 and not 5) continue;
+
                 // Get Transactions for the current Bucket and the last x months
                 var queryScope = ServiceManager.BudgetedTransactionService
                     .GetAllFromBucket(bucket.Id, currentMonth.AddMonths((month - 1) * -1), DateOnly.MaxValue)
                     .ToList();
-                // Query split required due to incompatibility of decimal Sum operation on sqlite (see issue 57) 
-                var queryResults = queryScope    
+                // Query split required due to incompatibility of decimal Sum operation on sqlite (see issue 57)
+                var queryResults = queryScope
                     // Group the results per YearMonth
                     .GroupBy(i => new DateOnly(i.Transaction.TransactionDate.Year, i.Transaction.TransactionDate.Month, 1))
                     // Create a new Grouped Object
@@ -265,34 +265,34 @@ public abstract class ReportPageViewModel : ViewModelBase
     {
         var listingViewModel = new BucketListingViewModel(ServiceManager, yearMonth);
         await listingViewModel.LoadDataForReportingAsync();
-        
+
         var balancesPerBucketGroup = listingViewModel.BucketGroups
             .Where(i => i.TotalBalance > 0)
             .Select(i => new Tuple<string, decimal>(i.Name, i.TotalBalance))
             .ToList();
-        
+
         var balancesPerBucket = listingViewModel.BucketGroups
             .SelectMany(i => i.Buckets)
             .Where(i => i.Balance > 0)
             .Select(i => new Tuple<string, decimal>(i.Name, i.Balance))
             .ToList();
-        
+
         var inPerBucketGroup = listingViewModel.BucketGroups
             .Where(i => i.TotalIn > 0)
             .Select(i => new Tuple<string, decimal>(i.Name, i.TotalIn))
             .ToList();
-        
+
         var inPerBucket = listingViewModel.BucketGroups
             .SelectMany(i => i.Buckets)
             .Where(i => i.In > 0)
             .Select(i => new Tuple<string, decimal>(i.Name, i.In))
             .ToList();
-        
+
         var activityPerBucketGroup = listingViewModel.BucketGroups
             .Where(i => i.TotalActivity < 0)
             .Select(i => new Tuple<string, decimal>(i.Name, i.TotalActivity))
             .ToList();
-        
+
         var activityPerBucket = listingViewModel.BucketGroups
             .SelectMany(i => i.Buckets)
             .Where(i => i.Activity < 0)
@@ -306,7 +306,8 @@ public abstract class ReportPageViewModel : ViewModelBase
                     .Where(bucket =>
                         bucket.BucketVersion.BucketTypeParameter is
                             BucketVersionViewModel.BucketType.StandardBucket or
-                            BucketVersionViewModel.BucketType.MonthlyExpense) // Include only meaningful Bucket Types
+                            BucketVersionViewModel.BucketType.MonthlyExpense or
+                            BucketVersionViewModel.BucketType.Installment) // Include only meaningful Bucket Types
                     .Where(bucket =>
                         bucket is not { Balance: 0, Activity: 0, In: 0 }) // Exclude Buckets which are "unused"
                     .Select(bucket => new Tuple<string, decimal>(
@@ -316,7 +317,7 @@ public abstract class ReportPageViewModel : ViewModelBase
                 ))
             .Where(i => i.Item2.Count != 0) // Exclude BucketGroups which don't have anything meaningful
             .ToList();
-        
+
         return new BucketReportResult(
             balancesPerBucketGroup,
             balancesPerBucket,

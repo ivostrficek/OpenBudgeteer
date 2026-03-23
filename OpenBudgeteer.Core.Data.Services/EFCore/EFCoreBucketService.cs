@@ -15,7 +15,7 @@ public class EFCoreBucketService : EFCoreBaseService<Bucket>, IBucketService
     private readonly ILogger<EFCoreBucketService> _logger;
 
     public EFCoreBucketService(
-        IDbContextFactory<DatabaseContext> dbContextFactory, 
+        IDbContextFactory<DatabaseContext> dbContextFactory,
         ILogger<EFCoreBucketService> logger) : base(dbContextFactory, logger)
     {
         _dbContextFactory = dbContextFactory;
@@ -69,7 +69,26 @@ public class EFCoreBucketService : EFCoreBaseService<Bucket>, IBucketService
             throw;
         }
     }
-    
+
+    public bool IsActive(Guid bucketId, DateOnly yearMonth)
+    {
+        try
+        {
+            using var dbContext = _dbContextFactory.CreateDbContext();
+            var baseService = CreateBaseService(dbContext);
+            return baseService.IsActive(bucketId, yearMonth);
+        }
+        catch (EntityNotFoundException e)
+        {
+            throw new ServiceException($"Error on querying database: {e.Message}", _logger);
+        }
+        catch (Exception e)
+        {
+            _logger.LogError(e, "Error on querying database.");
+            throw;
+        }
+    }
+
     public override IEnumerable<Bucket> GetAll()
     {
         try
@@ -126,7 +145,7 @@ public class EFCoreBucketService : EFCoreBaseService<Bucket>, IBucketService
             throw;
         }
     }
-    
+
     public BucketVersion GetLatestVersion(Guid bucketId, DateOnly yearMonth)
     {
         try
