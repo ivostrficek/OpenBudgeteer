@@ -13,6 +13,7 @@ using OpenBudgeteer.Blazor.Shared.Dialog;
 using OpenBudgeteer.Core.Common;
 using OpenBudgeteer.Core.Common.Extensions;
 using OpenBudgeteer.Core.Data.Contracts.Services;
+using OpenBudgeteer.Core.Importing;
 using OpenBudgeteer.Core.ViewModels.PageViewModels;
 using TinyCsvParser.Mapping;
 
@@ -58,7 +59,7 @@ public partial class Import : ComponentBase
     private int _stepperIndex;
 
     private DateOnlyMudFilter<CsvMappingResult<ParsedBankTransaction>> _validRecordsDateOnlyMudFilter = null!;
-    private DateOnlyMudFilter<ImportPageViewModel.Duplicate> _duplicateRecordsDateOnlyMudFilter = null!;
+    private DateOnlyMudFilter<TransactionImportDuplicate> _duplicateRecordsDateOnlyMudFilter = null!;
     private CsvMappingErrorMudFilter<CsvMappingResult<ParsedBankTransaction>> _errorRecordsMudFilter = null!;
 
     private bool _isValidationRunning;

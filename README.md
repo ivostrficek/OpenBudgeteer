@@ -22,6 +22,8 @@ OpenBudgeteer is a budgeting app based on the Bucket Budgeting Principle and ins
 
 Within the [Documentation](https://theaxelander.github.io) you will find all the details how to install and setup OpenBudgeteer and how it is used. Some sections are still WIP but you should find the most important things that were previously maintained here in the README.
 
+For repository-local Docker usage, feature-test stacks, and PostgreSQL backup/restore instructions, see [`LOCAL_DOCKER_RUN.md`](LOCAL_DOCKER_RUN.md).
+
 ## Quick Start
 
 For a quick ramp-up up of OpenBudgeteer using Docker and MariaDB see [here](https://theaxelander.github.io/latest/quick-start/).

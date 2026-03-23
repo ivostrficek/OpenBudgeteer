@@ -6,7 +6,7 @@
 @using OpenBudgeteer.Blazor.Common.InputLargeTextArea
 @using OpenBudgeteer.Core.Common
 @using OpenBudgeteer.Core.Common.Extensions
-@using OpenBudgeteer.Core.ViewModels.PageViewModels
+@using OpenBudgeteer.Core.Importing
 @using TinyCsvParser.Mapping
 
 <!-- Wizard Stepper -->
@@ -504,7 +504,7 @@
                 @if (_dataContext.Duplicates.Any())
                 {
                     <MudText Typo="Typo.h5">Potential Duplicates</MudText>
-                    <MudDataGrid T="ImportPageViewModel.Duplicate"
+                    <MudDataGrid T="TransactionImportDuplicate"
                                  Items="_dataContext.Duplicates"
                                  Dense="true"
                                  Filterable="true"
