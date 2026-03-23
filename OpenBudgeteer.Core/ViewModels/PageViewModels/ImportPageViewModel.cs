@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -7,28 +6,17 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using OpenBudgeteer.Core.Common;
-using OpenBudgeteer.Core.Common.Extensions;
+using OpenBudgeteer.Core.Importing;
 using OpenBudgeteer.Core.Data.Contracts.Services;
 using OpenBudgeteer.Core.Data.Entities.Models;
 using OpenBudgeteer.Core.Data.Services.Exceptions;
 using OpenBudgeteer.Core.ViewModels.EntityViewModels;
-using TinyCsvParser;
 using TinyCsvParser.Mapping;
-using TinyCsvParser.Tokenizer.RFC4180;
 
 namespace OpenBudgeteer.Core.ViewModels.PageViewModels;
 
 public class ImportPageViewModel : ViewModelBase
 {
-    /// <summary>
-    /// Helper Record to better handle Duplicates
-    /// </summary>
-    /// <param name="ParsedBankTransaction">Result from <see cref="TinyCsvParser"/></param>
-    /// <param name="Duplicates">Identified Duplicates that belong to the parsed Transaction</param>
-    public record Duplicate(
-        CsvMappingResult<ParsedBankTransaction> ParsedBankTransaction,
-        List<BankTransaction> Duplicates);
-
     private string _filePath;
     /// <summary>
     /// Path to the file which should be imported
@@ -51,6 +39,8 @@ public class ImportPageViewModel : ViewModelBase
             if (value == _fileText) return;
             Set(ref _fileText, value);
             _fileLines = value.Split(Environment.NewLine);
+            _lastImportPreviewResult = null;
+            _isProfileValid = false;
         }
     }
 
@@ -146,10 +136,12 @@ public class ImportPageViewModel : ViewModelBase
     /// <summary>
     /// Collection of all parsed CSV records which are a potential duplicate of existing <see cref="BankTransaction"/>
     /// </summary>
-    public readonly ObservableCollection<Duplicate> Duplicates;
+    public readonly ObservableCollection<TransactionImportDuplicate> Duplicates;
 
     private bool _isProfileValid;
     private string[]? _fileLines;
+    private ImportPreviewResult? _lastImportPreviewResult;
+    private readonly ITransactionImportService _transactionImportService;
 
     /// <summary>
     /// Basic constructor
@@ -162,10 +154,11 @@ public class ImportPageViewModel : ViewModelBase
         AvailableAccounts = new ObservableCollection<AccountViewModel>();
         IdentifiedColumns = new ObservableCollection<string>();
         ParsedRecords = new ObservableCollection<CsvMappingResult<ParsedBankTransaction>>();
-        Duplicates = new ObservableCollection<Duplicate>();
+        Duplicates = new ObservableCollection<TransactionImportDuplicate>();
         _filePath = string.Empty;
         _fileText = string.Empty;
         _modifiedImportProfile = ImportProfileViewModel.CreateEmpty(serviceManager);
+        _transactionImportService = new TransactionImportService(serviceManager);
     }
 
     /// <summary>
@@ -276,6 +269,8 @@ public class ImportPageViewModel : ViewModelBase
     /// </summary>
     public void ResetLoadFigures()
     {
+        _lastImportPreviewResult = null;
+        _isProfileValid = false;
         ParsedRecords.Clear();
         TotalRecords = 0;
         RecordsWithErrors = 0;
@@ -386,44 +381,32 @@ public class ImportPageViewModel : ViewModelBase
     {
         try
         {
-            // Run pre-checks
-            if (string.IsNullOrEmpty(ModifiedImportProfile.NumberFormat)) return ReturnWithError("Missing Number Format");
-            if (string.IsNullOrEmpty(ModifiedImportProfile.DateFormat)) return ReturnWithError("Missing Date Format");
-            if (!ModifiedImportProfile.MemoColumnNames.Any()) return ReturnWithError("Missing Mapping for Memo");
-            if (string.IsNullOrEmpty(ModifiedImportProfile.TransactionDateColumnName)) return ReturnWithError("Missing Mapping for Transaction Date");
-            if (string.IsNullOrEmpty(ModifiedImportProfile.AmountColumnName)) return ReturnWithError("Missing Mapping for Amount");
-            if (ModifiedImportProfile.Account.AccountId == Guid.Empty) return ReturnWithError("No target account selected");
-            if (_fileLines is null) return ReturnWithError("File content not loaded.");
+            var previewResult = await _transactionImportService.PreviewAsync(FileText, ModifiedImportProfile.ConvertToDto());
+            if (!previewResult.IsSuccessful) return ReturnWithError(previewResult.Message);
 
-            // Pre-Load Data for verification
-            // Initialize CsvReader
-            var options = new Options(ModifiedImportProfile.TextQualifier, '\\', ModifiedImportProfile.Delimiter);
-            var tokenizer = new RFC4180Tokenizer(options);
-            var csvParserOptions = new CsvParserOptions(true, tokenizer);
-            var csvReaderOptions = new CsvReaderOptions([Environment.NewLine]);
-            var csvMapper = new CsvBankTransactionMapping(ModifiedImportProfile, IdentifiedColumns);
-            var csvParser = new CsvParser<ParsedBankTransaction>(csvParserOptions, csvMapper);
-
-            // Read File and Skip rows based on HeaderRow
-            var stringBuilder = new StringBuilder();
-            for (int i = ModifiedImportProfile.HeaderRow - 1; i < _fileLines.Length; i++)
-            {
-                stringBuilder.AppendLine(_fileLines[i]);
-            }
-
-            // Parse Csv File
-            var parsedResults = csvParser.ReadFromString(csvReaderOptions, stringBuilder.ToString()).ToList();
-            ApplyMultiColumnMemoMapping(parsedResults, tokenizer);
-
+            _lastImportPreviewResult = previewResult;
             ParsedRecords.Clear();
             Duplicates.Clear();
-            foreach (var parsedResult in parsedResults)
+            IdentifiedColumns.Clear();
+            foreach (var identifiedColumn in previewResult.IdentifiedColumns)
+            {
+                IdentifiedColumns.Add(identifiedColumn);
+            }
+
+            foreach (var parsedResult in previewResult.ParsedRecords)
             {
                 ParsedRecords.Add(parsedResult);
             }
 
-            await DuplicateCheckOnParsedRecordsAsync();
-            UpdateCountValues();
+            foreach (var duplicate in previewResult.Duplicates)
+            {
+                Duplicates.Add(duplicate);
+            }
+
+            TotalRecords = previewResult.TotalRecords;
+            RecordsWithErrors = previewResult.RecordsWithErrors;
+            ValidRecords = previewResult.ValidRecords;
+            PotentialDuplicates = previewResult.PotentialDuplicates;
 
             if (ValidRecords > 0) _isProfileValid = true;
             return new ViewModelOperationResult(true);
@@ -445,41 +428,6 @@ public class ImportPageViewModel : ViewModelBase
         }
     }
 
-    private void ApplyMultiColumnMemoMapping(
-        IReadOnlyList<CsvMappingResult<ParsedBankTransaction>> parsedResults,
-        RFC4180Tokenizer tokenizer)
-    {
-        if (_fileLines is null) return;
-
-        var memoColumnIndices = ModifiedImportProfile.MemoColumnNames
-            .Select(columnName => IdentifiedColumns.IndexOf(columnName))
-            .Where(i => i >= 0)
-            .ToList();
-
-        if (memoColumnIndices.Count <= 1) return;
-
-        for (var i = 0; i < parsedResults.Count; i++)
-        {
-            var parsedResult = parsedResults[i];
-            if (!parsedResult.IsValid || parsedResult.Result is null) continue;
-
-            var fileLineIndex = ModifiedImportProfile.HeaderRow + i;
-            if (fileLineIndex >= _fileLines.Length) break;
-
-            var tokens = tokenizer.Tokenize(_fileLines[fileLineIndex]);
-            parsedResult.Result.Memo = string.Join(
-                " - ",
-                memoColumnIndices
-                    .Where(index => index < tokens.Length)
-                    .Select(index => tokens[index]
-                        .Trim()
-                        .Trim(ModifiedImportProfile.TextQualifier)
-                        .Trim())
-                    .Where(value => !string.IsNullOrWhiteSpace(value))
-                    .ToList());
-        }
-    }
-
     /// <summary>
     /// Update counts of several statistics
     /// </summary>
@@ -492,45 +440,15 @@ public class ImportPageViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Checks each parsed CSV records on potential existing <see cref="BankTransaction"/>
-    /// </summary>
-    private async Task DuplicateCheckOnParsedRecordsAsync()
-    {
-        await Task.Run(() =>
-        {
-            var transactions = ServiceManager.BankTransactionService
-                .GetFromAccount(ModifiedImportProfile.Account.AccountId)
-                .ToList();
-            var parsedRecords = ParsedRecords
-                .Where(i => i.IsValid)
-                .ToList();
-
-            // GroupJoin transactions and parsedRecords with the match logic implemented in DuplicateMatchComparer
-            var matchQuery = parsedRecords
-                .GroupJoin(
-                    transactions,
-                    i => i.Result.AsBankTransaction(),
-                    j => j,
-                    (parsedRecord, matches) =>
-                        new { ParsedRecord = parsedRecord, MatchList = matches.ToList() },
-                    new DuplicateMatchComparer())
-                .ToList();
-
-            foreach (var matchQueryResults in matchQuery.Where(i => i.MatchList.Count > 0))
-            {
-                Duplicates.Add(new Duplicate(matchQueryResults.ParsedRecord, matchQueryResults.MatchList));
-            }
-        });
-    }
-
-    /// <summary>
     /// Removes the passed duplicate from the parsed records to exclude it from import
     /// </summary>
     /// <param name="duplicate">Duplicate that should be excluded</param>
-    public void ExcludeDuplicateRecord(Duplicate duplicate)
+    public void ExcludeDuplicateRecord(TransactionImportDuplicate duplicate)
     {
         ParsedRecords.Remove(duplicate.ParsedBankTransaction);
         Duplicates.Remove(duplicate);
+        _lastImportPreviewResult?.ParsedRecords.Remove(duplicate.ParsedBankTransaction);
+        _lastImportPreviewResult?.Duplicates.Remove(duplicate);
         UpdateCountValues();
     }
 
@@ -541,44 +459,17 @@ public class ImportPageViewModel : ViewModelBase
     /// <returns>Object which contains information and results of this method</returns>
     public async Task<ViewModelOperationResult> ImportDataAsync(bool withoutDuplicates = true)
     {
-        if (!_isProfileValid) return new ViewModelOperationResult(false, "Unable to Import Data as current settings are invalid.");
-        return await Task.Run(() =>
-        {
-            try
-            {
-                var newRecords = new List<BankTransaction>();
-                var recordsToImport = ParsedRecords
-                    .Where(i => i.IsValid)
-                    .ToList();
+        if (!_isProfileValid || _lastImportPreviewResult is null)
+            return new ViewModelOperationResult(false, "Unable to Import Data as current settings are invalid.");
 
-                if (withoutDuplicates && Duplicates.Any())
-                {
-                    recordsToImport.RemoveAll(i => Duplicates
-                        .Select(j => j.ParsedBankTransaction)
-                        .Contains(i));
-                }
+        var result = await _transactionImportService.ImportAsync(
+            _lastImportPreviewResult,
+            ModifiedImportProfile.ConvertToDto(),
+            withoutDuplicates);
 
-                foreach (var newRecord in recordsToImport.Select(i => i.Result.AsBankTransaction()))
-                {
-                    newRecord.AccountId = ModifiedImportProfile.Account.AccountId;
-                    newRecords.Add(newRecord);
-                }
-                var result = ServiceManager.BankTransactionService
-                    .ImportTransactions(newRecords)
-                    .ToList();
-
-                return new ViewModelOperationResult(true, $"Successfully imported {result.Count} records.");
-            }
-            catch (ServiceException e)
-            {
-                return new ViewModelOperationResult(false, e.Message);
-            }
-            catch (Exception e)
-            {
-                Logger.LogError(e, "An unexpected error occurred.");
-                return new ViewModelOperationResult(false, "An unexpected error occurred. Please check the logs for more details.");
-            }
-        });
+        return result.IsSuccessful
+            ? new ViewModelOperationResult(true, result.Message)
+            : new ViewModelOperationResult(false, result.Message);
     }
 
     /// <summary>

@@ -21,6 +21,7 @@ services:
       CONNECTION_REDIS_PREFIX: openbudgeteer
       APPSETTINGS_CULTURE: es-ES
       APPSETTINGS_AUTH_ENABLED: "false"
+      APPSETTINGS_DEMO_DATA: "false"
     ports:
       - "8081:8080"
     restart: unless-stopped

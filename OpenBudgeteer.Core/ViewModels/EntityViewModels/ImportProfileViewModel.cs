@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using OpenBudgeteer.Core.Common;
 using OpenBudgeteer.Core.Data.Contracts.Services;
@@ -133,7 +132,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             if (!Set(ref _memoColumnName, value)) return;
             if (_isSynchronizingMemoColumns) return;
 
-            var memoColumnNames = DeserializeMemoColumnNames(value);
+            var memoColumnNames = ImportProfileMemoColumnSerializer.Deserialize(value);
             if (_memoColumnNames.SequenceEqual(memoColumnNames)) return;
             Set(ref _memoColumnNames, memoColumnNames);
         }
@@ -148,13 +147,13 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
         get => _memoColumnNames;
         set
         {
-            var memoColumnNames = NormalizeMemoColumnNames(value);
+            var memoColumnNames = ImportProfileMemoColumnSerializer.Normalize(value);
             if (_memoColumnNames.SequenceEqual(memoColumnNames)) return;
 
             Set(ref _memoColumnNames, memoColumnNames);
 
             _isSynchronizingMemoColumns = true;
-            MemoColumnName = SerializeMemoColumnNames(memoColumnNames);
+            MemoColumnName = ImportProfileMemoColumnSerializer.Serialize(memoColumnNames);
             _isSynchronizingMemoColumns = false;
         }
     }
@@ -300,7 +299,7 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
             _transactionDateColumnName = importProfile.TransactionDateColumnName ?? string.Empty;
             _payeeColumnName = importProfile.PayeeColumnName ?? string.Empty;
             _memoColumnName = importProfile.MemoColumnName ?? string.Empty;
-            _memoColumnNames = DeserializeMemoColumnNames(_memoColumnName);
+            _memoColumnNames = ImportProfileMemoColumnSerializer.Deserialize(_memoColumnName);
             _amountColumnName = importProfile.AmountColumnName ?? string.Empty;
             _additionalSettingCreditValue = (AdditionalSettingsForCreditValues)importProfile.AdditionalSettingCreditValue;
             _creditColumnName = importProfile.CreditColumnName ?? string.Empty;
@@ -547,45 +546,4 @@ public class ImportProfileViewModel : BaseEntityViewModel<ImportProfile>, IEquat
 
     #endregion
 
-    #region Memo Column Mapping Helpers
-
-    private static List<string> DeserializeMemoColumnNames(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return [];
-
-        var trimmedValue = value.Trim();
-        if (!trimmedValue.StartsWith("[")) return [trimmedValue];
-
-        try
-        {
-            var parsedValues = JsonSerializer.Deserialize<List<string>>(trimmedValue);
-            return NormalizeMemoColumnNames(parsedValues);
-        }
-        catch (JsonException)
-        {
-            return [trimmedValue];
-        }
-    }
-
-    private static List<string> NormalizeMemoColumnNames(IEnumerable<string>? value)
-    {
-        return value?
-            .Where(i => !string.IsNullOrWhiteSpace(i))
-            .Select(i => i.Trim())
-            .Distinct()
-            .ToList() ?? [];
-    }
-
-    private static string SerializeMemoColumnNames(IEnumerable<string>? value)
-    {
-        var memoColumnNames = NormalizeMemoColumnNames(value);
-        return memoColumnNames.Count switch
-        {
-            0 => string.Empty,
-            1 => memoColumnNames[0],
-            _ => JsonSerializer.Serialize(memoColumnNames)
-        };
-    }
-
-    #endregion
 }
