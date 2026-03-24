@@ -85,6 +85,9 @@ Completed.
 ### Objective
 Add a dedicated project responsible for Telegram integration.
 
+### Status
+Completed.
+
 ### Tasks
 - Create a new project in the solution, for example:
   - `OpenBudgeteer.TelegramBot`
